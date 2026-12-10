@@ -241,6 +241,48 @@ function MapBuilder.Build()
 	spawn.Color = Color3.fromRGB(255, 255, 255)
 	spawn.Parent = folder
 
+	-- Fusion Lab (across the conveyor from the spawn)
+	local labCenter = Vector3.new(0, 0, -30)
+	part({
+		Name = "LabFloor",
+		Size = Vector3.new(22, 1, 22),
+		Position = labCenter + Vector3.new(0, 0.5, 0),
+		Color = Color3.fromRGB(40, 40, 60),
+		Material = Enum.Material.DiamondPlate,
+	}, folder)
+	local tank = part({
+		Name = "FusionTank",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(12, 9, 9),
+		CFrame = CFrame.new(labCenter + Vector3.new(0, 7, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(40, 230, 210),
+		Material = Enum.Material.Glass,
+		Transparency = 0.35,
+	}, folder)
+	for _, side in { -1, 1 } do
+		part({
+			Name = "Ring",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(1, 10.5, 10.5),
+			CFrame = CFrame.new(labCenter + Vector3.new(0, 7 + side * 6, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = Color3.fromRGB(255, 120, 255),
+			Material = Enum.Material.Neon,
+		}, folder)
+	end
+	billboard(tank, "FUSION LAB", 9, 300, 60)
+	local fusionPrompt = Instance.new("ProximityPrompt")
+	fusionPrompt.Name = "FusionPrompt"
+	fusionPrompt.ActionText = "Open Fusion Lab"
+	fusionPrompt.ObjectText = "Merge 2 Blobbies"
+	fusionPrompt.HoldDuration = 0
+	fusionPrompt.MaxActivationDistance = 14
+	fusionPrompt.RequiresLineOfSight = false
+	fusionPrompt.Parent = tank
+
+	local eventFolder = Instance.new("Folder")
+	eventFolder.Name = "EventBlobbies"
+	eventFolder.Parent = folder
+
 	local bases = {}
 	local i = 0
 	for _, zSign in { 1, -1 } do
@@ -259,6 +301,8 @@ function MapBuilder.Build()
 	return {
 		Folder = folder,
 		Bases = bases,
+		FusionPrompt = fusionPrompt,
+		EventFolder = eventFolder,
 		ConveyorStart = Vector3.new(-CONVEYOR_LENGTH / 2 + 2, topY, 0),
 		ConveyorEnd = Vector3.new(CONVEYOR_LENGTH / 2 - 2, topY, 0),
 	}

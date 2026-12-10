@@ -14,6 +14,15 @@
 
 If you see "Couldn't load your save", that's expected in Studio until step 3 is done.
 
+### What makes Steal a Blobby different
+- **Growing Blobbies:** every 45 seconds, each Blobby in your base levels up (up to Lv10). It grows bigger and earns up to 2.35x. Big ones slow thieves down.
+- **Fusion Lab:** the glowing tank across the conveyor. Merge 2 Blobbies. 7 secret recipes make Hybrids (for example Jellito + Blubbo = Double Jelly), and anything else becomes a random Blobby one rarity higher.
+- **Server events every 10 minutes** (the first one comes after 3 minutes): Jelly Rain (free Blobbies fall), Golden Hour (2x cash), and Blackout Heist (all locks off for 60 seconds).
+- **Friend boost:** +25% cash for each friend in the same server (up to +100%).
+- **Index:** collect all 21 Blobbies. Your count shows under your cash.
+
+To test events faster, set `Config.FirstEventDelay` to 20 while testing, then set it back to 180.
+
 ## 3. Publish
 1. **File > Publish to Roblox**. Give it a name (for example "Steal a Blobby!") and a short description.
 2. **Home > Game Settings > Security**: turn on **Enable Studio Access to API Services**, so saving works when you test in Studio.

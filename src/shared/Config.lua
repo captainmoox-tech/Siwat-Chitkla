@@ -71,6 +71,8 @@ Config.Rarities = {
 	Legendary = { Order = 5, Weight = 2, Color = Color3.fromRGB(255, 200, 40), Material = Enum.Material.Neon },
 	Mythic = { Order = 6, Weight = 0.45, Color = Color3.fromRGB(255, 60, 120), Material = Enum.Material.Neon },
 	Secret = { Order = 7, Weight = 0.05, Color = Color3.fromRGB(255, 255, 255), Material = Enum.Material.Neon, Rainbow = true },
+	-- Hybrids never spawn on the conveyor. They only come from the Fusion Lab.
+	Hybrid = { Order = 6, Weight = 0, Color = Color3.fromRGB(40, 230, 210), Material = Enum.Material.Neon, Hybrid = true },
 }
 
 Config.Blobbies = {
@@ -88,6 +90,56 @@ Config.Blobbies = {
 	{ Id = "CosmoGoo", Name = "Cosmo Goo", Rarity = "Mythic", Price = 200000, Income = 2000 },
 	{ Id = "LavaLump", Name = "Lava Lump", Rarity = "Mythic", Price = 350000, Income = 3200 },
 	{ Id = "RainbowOverlord", Name = "Rainbow Overlord", Rarity = "Secret", Price = 1500000, Income = 12000 },
+
+	-- Hybrids (Fusion Lab only)
+	{ Id = "DoubleJelly", Name = "Double Jelly", Rarity = "Hybrid", Price = 400, Income = 9 },
+	{ Id = "WobblePup", Name = "Wobble Pup", Rarity = "Hybrid", Price = 2000, Income = 38 },
+	{ Id = "BobaJuliet", Name = "Boba Juliet", Rarity = "Hybrid", Price = 9000, Income = 150 },
+	{ Id = "DiscoBoba", Name = "Disco Boba", Rarity = "Hybrid", Price = 16000, Income = 240 },
+	{ Id = "ShadowCaptain", Name = "Shadow Captain", Rarity = "Hybrid", Price = 90000, Income = 1100 },
+	{ Id = "MoltenSundae", Name = "Molten Sundae", Rarity = "Hybrid", Price = 600000, Income = 5500 },
+	{ Id = "GalaxyOverlord", Name = "Galaxy Overlord", Rarity = "Hybrid", Price = 6000000, Income = 45000 },
+}
+
+-- Secret Fusion Lab recipes (order of A and B doesn't matter).
+-- Any other pair turns into a random Blobby one rarity higher.
+Config.Fusions = {
+	{ A = "Jellito", B = "Blubbo", Result = "DoubleJelly" },
+	{ A = "GloopDog", B = "Wobblet", Result = "WobblePup" },
+	{ A = "BouncyBoba", B = "SlimeoRomeo", Result = "BobaJuliet" },
+	{ A = "DiscoDrip", B = "BouncyBoba", Result = "DiscoBoba" },
+	{ A = "CaptainJiggle", B = "NinjaNubbin", Result = "ShadowCaptain" },
+	{ A = "LavaLump", B = "GelatoKing", Result = "MoltenSundae" },
+	{ A = "CosmoGoo", B = "RainbowOverlord", Result = "GalaxyOverlord" },
+}
+Config.FusionCostRate = 0.1 -- fusing costs 10% of both Blobbies' prices
+
+---------------------------------------------------------------------
+-- GROWING BLOBBIES
+---------------------------------------------------------------------
+Config.GrowInterval = 45 -- seconds per level while sitting in your base
+Config.MaxLevel = 10
+Config.GrowIncomePerLevel = 0.15 -- Lv10 earns 2.35x
+Config.GrowSizePerLevel = 0.08 -- Lv10 is 1.72x bigger
+Config.CarrySlowPerLevel = 0.5 -- big Blobbies slow thieves down
+Config.MinCarrySpeed = 8
+
+---------------------------------------------------------------------
+-- FRIEND BOOST
+---------------------------------------------------------------------
+Config.FriendBonus = 0.25 -- +25% cash per friend in the server
+Config.MaxFriendBonusCount = 4
+
+---------------------------------------------------------------------
+-- SERVER EVENTS
+---------------------------------------------------------------------
+Config.FirstEventDelay = 180
+Config.EventInterval = 600
+Config.EventWarning = 10
+Config.Events = {
+	JellyRain = { Title = "JELLY RAIN", Desc = "Free Blobbies are falling from the sky! Grab them!", Duration = 60 },
+	GoldenHour = { Title = "GOLDEN HOUR", Desc = "Everyone earns 2x cash!", Duration = 90 },
+	BlackoutHeist = { Title = "BLACKOUT HEIST", Desc = "All base locks are OFF! Raid everyone!", Duration = 60 },
 }
 
 return Config

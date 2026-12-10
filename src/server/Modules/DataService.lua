@@ -33,6 +33,7 @@ local function defaultData()
 		Pads = {}, -- ["1"] = "Jellito"
 		Receipts = {},
 		TotalSteals = 0,
+		Discovered = {}, -- ["Jellito"] = true
 	}
 end
 

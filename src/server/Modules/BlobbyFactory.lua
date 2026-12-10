@@ -22,9 +22,55 @@ function BlobbyFactory.GetDef(id)
 	return defsById[id]
 end
 
-function BlobbyFactory.SizeOf(def)
+function BlobbyFactory.SizeOf(def, level)
 	local rarity = Config.Rarities[def.Rarity]
-	return 3 + rarity.Order * 0.4
+	return (3 + rarity.Order * 0.4) * (1 + Config.GrowSizePerLevel * ((level or 1) - 1))
+end
+
+function BlobbyFactory.GrowthMult(level)
+	return 1 + Config.GrowIncomePerLevel * ((level or 1) - 1)
+end
+
+function BlobbyFactory.Count()
+	return #Config.Blobbies
+end
+
+-- A random normal (non-hybrid) Blobby of the given rarity order
+function BlobbyFactory.RandomOfOrder(order)
+	local pool = {}
+	for _, def in Config.Blobbies do
+		local r = Config.Rarities[def.Rarity]
+		if r.Order == order and not r.Hybrid then
+			table.insert(pool, def)
+		end
+	end
+	if #pool == 0 then
+		return nil
+	end
+	return pool[rng:NextInteger(1, #pool)]
+end
+
+local recipes = {}
+for _, f in Config.Fusions do
+	recipes[f.A .. "+" .. f.B] = f.Result
+	recipes[f.B .. "+" .. f.A] = f.Result
+end
+
+-- Returns the resulting def and whether it was a secret recipe
+function BlobbyFactory.Fuse(idA, idB)
+	local secret = recipes[idA .. "+" .. idB]
+	if secret and defsById[secret] then
+		return defsById[secret], true
+	end
+	local a, b = defsById[idA], defsById[idB]
+	local order = math.max(Config.Rarities[a.Rarity].Order, Config.Rarities[b.Rarity].Order)
+	local target = math.min(order + 1, 7)
+	local def = BlobbyFactory.RandomOfOrder(target)
+	while not def and target > 1 do
+		target -= 1
+		def = BlobbyFactory.RandomOfOrder(target)
+	end
+	return def, false
 end
 
 function BlobbyFactory.Roll(lucky)
@@ -33,6 +79,9 @@ function BlobbyFactory.Roll(lucky)
 	for name, rarity in Config.Rarities do
 		if defsByRarity[name] then
 			local w = rarity.Weight
+			if w <= 0 then
+				continue
+			end
 			if lucky and rarity.Order >= 3 then
 				w *= Config.LuckyWeightMultiplier
 			end
@@ -90,9 +139,10 @@ local function label(parent, text, color, size, order)
 end
 
 -- Creates a Blobby model. The Body is anchored; other parts are welded to it.
-function BlobbyFactory.Create(def)
+function BlobbyFactory.Create(def, level)
+	level = level or 1
 	local rarity = Config.Rarities[def.Rarity]
-	local size = BlobbyFactory.SizeOf(def)
+	local size = BlobbyFactory.SizeOf(def, level)
 
 	local model = Instance.new("Model")
 	model.Name = def.Id
@@ -158,7 +208,7 @@ function BlobbyFactory.Create(def)
 	-- Name tag
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Tag"
-	gui.Size = UDim2.fromOffset(180, 66)
+	gui.Size = UDim2.fromOffset(180, 86)
 	gui.StudsOffset = Vector3.new(0, size / 2 + 2, 0)
 	gui.MaxDistance = 90
 	gui.Adornee = body
@@ -168,7 +218,11 @@ function BlobbyFactory.Create(def)
 	layout.Parent = gui
 	label(gui, def.Name, Color3.new(1, 1, 1), 24, 1)
 	label(gui, def.Rarity, rarity.Rainbow and Color3.fromRGB(255, 120, 255) or rarity.Color, 18, 2)
-	label(gui, Format.Cash(def.Income) .. "/s", Color3.fromRGB(110, 255, 120), 20, 3)
+	label(gui, Format.Cash(def.Income * BlobbyFactory.GrowthMult(level)) .. "/s", Color3.fromRGB(110, 255, 120), 20, 3)
+	if level > 1 then
+		local maxed = level >= Config.MaxLevel
+		label(gui, maxed and "MAX SIZE" or ("Lv " .. level), maxed and Color3.fromRGB(255, 90, 90) or Color3.fromRGB(255, 230, 120), 18, 4)
+	end
 	gui.Parent = body
 
 	return model

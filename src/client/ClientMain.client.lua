@@ -136,7 +136,7 @@ end
 local top = Instance.new("Frame")
 top.AnchorPoint = Vector2.new(0.5, 0)
 top.Position = UDim2.new(0.5, 0, 0, 6)
-top.Size = UDim2.fromOffset(300, 78)
+top.Size = UDim2.fromOffset(320, 100)
 top.BackgroundColor3 = Color3.fromRGB(30, 30, 45)
 top.BackgroundTransparency = 0.15
 corner(top, 14)
@@ -155,10 +155,18 @@ local incomeLabel = text(top, {
 	Text = "+$0/s",
 })
 
+local infoLabel = text(top, {
+	Font = Enum.Font.GothamBold,
+	Size = UDim2.new(1, -16, 0, 20),
+	Position = UDim2.fromOffset(8, 74),
+	TextColor3 = Color3.fromRGB(200, 220, 255),
+	Text = "",
+})
+
 local luckyLabel = text(gui, {
 	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 90),
-	Size = UDim2.fromOffset(360, 30),
+	Position = UDim2.new(0.5, 0, 0, 112),
+	Size = UDim2.fromOffset(520, 34),
 	TextColor3 = Color3.fromRGB(255, 120, 255),
 	Visible = false,
 })
@@ -176,13 +184,16 @@ local function refreshTop()
 	local income = player:GetAttribute("Income") or 0
 	local mult = player:GetAttribute("Multiplier") or 1
 	incomeLabel.Text = "+" .. Format.Cash(income) .. "/s   (x" .. string.format("%.1f", mult) .. ")"
+	local friends = player:GetAttribute("Friends") or 0
+	infoLabel.Text = "Index " .. (player:GetAttribute("IndexCount") or 0) .. "/" .. (player:GetAttribute("IndexTotal") or 0)
+		.. (friends > 0 and ("   Friends +" .. friends * 25 .. "%") or "   Invite friends: +25% each")
 	local carrying = player:GetAttribute("Carrying")
 	carryLabel.Visible = carrying ~= nil
 	if carrying then
 		carryLabel.Text = "Carrying " .. carrying .. "! Run to your base!"
 	end
 end
-for _, attr in { "Cash", "Income", "Multiplier", "Carrying" } do
+for _, attr in { "Cash", "Income", "Multiplier", "Carrying", "Friends", "IndexCount", "IndexTotal" } do
 	player:GetAttributeChangedSignal(attr):Connect(refreshTop)
 end
 refreshTop()
@@ -343,7 +354,7 @@ end)
 local toastHolder = Instance.new("Frame")
 toastHolder.BackgroundTransparency = 1
 toastHolder.AnchorPoint = Vector2.new(0.5, 0)
-toastHolder.Position = UDim2.new(0.5, 0, 0, 126)
+toastHolder.Position = UDim2.new(0.5, 0, 0, 150)
 toastHolder.Size = UDim2.fromOffset(520, 300)
 toastHolder.Parent = gui
 local toastLayout = Instance.new("UIListLayout")
@@ -386,6 +397,18 @@ end)
 -- Lucky timer
 ---------------------------------------------------------------------
 RunService.Heartbeat:Connect(function()
+	local eventTitle = ReplicatedStorage:GetAttribute("EventTitle")
+	local eventEnds = ReplicatedStorage:GetAttribute("EventEndsAt")
+	if eventTitle and eventEnds then
+		local left = eventEnds - workspace:GetServerTimeNow()
+		if left > 0 then
+			luckyLabel.Visible = true
+			luckyLabel.TextColor3 = Color3.fromRGB(255, 220, 60)
+			luckyLabel.Text = eventTitle .. "  " .. Format.Time(left) .. "  -  " .. (ReplicatedStorage:GetAttribute("EventDesc") or "")
+			return
+		end
+	end
+	luckyLabel.TextColor3 = Color3.fromRGB(255, 120, 255)
 	local untilTime = ReplicatedStorage:GetAttribute("LuckyUntil")
 	if untilTime then
 		local left = untilTime - workspace:GetServerTimeNow()
@@ -396,4 +419,90 @@ RunService.Heartbeat:Connect(function()
 		end
 	end
 	luckyLabel.Visible = false
+end)
+
+---------------------------------------------------------------------
+-- Fusion Lab
+---------------------------------------------------------------------
+local fusion = panel("FUSION LAB", Color3.fromRGB(40, 230, 210))
+local fusionHint = text(fusion, {
+	Font = Enum.Font.GothamBold,
+	Size = UDim2.new(1, -24, 0, 22),
+	Position = UDim2.fromOffset(12, 54),
+	TextColor3 = Color3.fromRGB(200, 255, 250),
+	Text = "Pick 2 Blobbies. Some combos make SECRET hybrids!",
+})
+local fusionList = Instance.new("ScrollingFrame")
+fusionList.BackgroundTransparency = 1
+fusionList.Position = UDim2.fromOffset(12, 82)
+fusionList.Size = UDim2.new(1, -24, 1, -160)
+fusionList.ScrollBarThickness = 8
+fusionList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+fusionList.CanvasSize = UDim2.new()
+fusionList.Parent = fusion
+local fusionGrid = Instance.new("UIGridLayout")
+fusionGrid.CellSize = UDim2.new(0.5, -6, 0, 54)
+fusionGrid.CellPadding = UDim2.fromOffset(6, 6)
+fusionGrid.SortOrder = Enum.SortOrder.LayoutOrder
+fusionGrid.Parent = fusionList
+local fuseButton = button(fusion, "Pick 2", Color3.fromRGB(110, 110, 120), {
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -12),
+	Size = UDim2.new(0.7, 0, 0, 56),
+})
+
+local selected = {}
+local fusionItems = {}
+local fusionRate = 0.1
+
+local function refreshFuse()
+	if #selected == 2 then
+		local cost = math.floor((selected[1].Price + selected[2].Price) * fusionRate)
+		fuseButton.Text = "FUSE! (" .. Format.Cash(cost) .. ")"
+		fuseButton.BackgroundColor3 = Color3.fromRGB(40, 200, 180)
+	else
+		fuseButton.Text = "Pick " .. (2 - #selected) .. " more"
+		fuseButton.BackgroundColor3 = Color3.fromRGB(110, 110, 120)
+	end
+end
+
+Remotes.OpenFusion.OnClientEvent:Connect(function(list, rate)
+	fusionRate = rate or fusionRate
+	for _, child in fusionList:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	selected = {}
+	fusionItems = list
+	if #list < 2 then
+		fusionHint.Text = "You need at least 2 Blobbies in your base!"
+	else
+		fusionHint.Text = "Pick 2 Blobbies. Some combos make SECRET hybrids!"
+	end
+	for i, item in list do
+		local b = button(fusionList, item.Name .. " Lv" .. item.Lvl, Color3.fromRGB(60, 60, 85), { LayoutOrder = i })
+		b.MouseButton1Click:Connect(function()
+			local at = table.find(selected, item)
+			if at then
+				table.remove(selected, at)
+				b.BackgroundColor3 = Color3.fromRGB(60, 60, 85)
+			elseif #selected < 2 then
+				table.insert(selected, item)
+				b.BackgroundColor3 = Color3.fromRGB(40, 200, 180)
+			end
+			refreshFuse()
+		end)
+	end
+	refreshFuse()
+	shop.Visible = false
+	rebirth.Visible = false
+	fusion.Visible = true
+end)
+
+fuseButton.MouseButton1Click:Connect(function()
+	if #selected == 2 then
+		Remotes.Fuse:FireServer(selected[1].Pad, selected[2].Pad)
+		fusion.Visible = false
+	end
 end)
