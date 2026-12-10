@@ -1,0 +1,189 @@
+-- Builds Blobby models out of parts and picks random Blobbies by rarity.
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Format = require(Shared:WaitForChild("Format"))
+
+local BlobbyFactory = {}
+
+local defsById = {}
+local defsByRarity = {}
+for _, def in Config.Blobbies do
+	defsById[def.Id] = def
+	defsByRarity[def.Rarity] = defsByRarity[def.Rarity] or {}
+	table.insert(defsByRarity[def.Rarity], def)
+end
+
+local rng = Random.new()
+
+function BlobbyFactory.GetDef(id)
+	return defsById[id]
+end
+
+function BlobbyFactory.SizeOf(def)
+	local rarity = Config.Rarities[def.Rarity]
+	return 3 + rarity.Order * 0.4
+end
+
+function BlobbyFactory.Roll(lucky)
+	local total = 0
+	local weights = {}
+	for name, rarity in Config.Rarities do
+		if defsByRarity[name] then
+			local w = rarity.Weight
+			if lucky and rarity.Order >= 3 then
+				w *= Config.LuckyWeightMultiplier
+			end
+			weights[name] = w
+			total += w
+		end
+	end
+	local pick = rng:NextNumber() * total
+	for name, w in weights do
+		pick -= w
+		if pick <= 0 then
+			local list = defsByRarity[name]
+			return list[rng:NextInteger(1, #list)]
+		end
+	end
+	local list = defsByRarity.Common
+	return list[1]
+end
+
+local function newPart(props)
+	local p = Instance.new("Part")
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.CanCollide = false
+	p.CanQuery = true
+	p.CastShadow = true
+	for k, v in props do
+		p[k] = v
+	end
+	return p
+end
+
+local function weld(a, b)
+	local w = Instance.new("WeldConstraint")
+	w.Part0 = a
+	w.Part1 = b
+	w.Parent = a
+end
+
+local function label(parent, text, color, size, order)
+	local t = Instance.new("TextLabel")
+	t.BackgroundTransparency = 1
+	t.Size = UDim2.new(1, 0, 0, size)
+	t.Font = Enum.Font.GothamBlack
+	t.TextScaled = true
+	t.Text = text
+	t.TextColor3 = color
+	t.LayoutOrder = order
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 2
+	stroke.Color = Color3.new(0, 0, 0)
+	stroke.Parent = t
+	t.Parent = parent
+	return t
+end
+
+-- Creates a Blobby model. The Body is anchored; other parts are welded to it.
+function BlobbyFactory.Create(def)
+	local rarity = Config.Rarities[def.Rarity]
+	local size = BlobbyFactory.SizeOf(def)
+
+	local model = Instance.new("Model")
+	model.Name = def.Id
+	model:SetAttribute("BlobbyId", def.Id)
+
+	local body = newPart({
+		Name = "Body",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(size, size, size),
+		Color = rarity.Color,
+		Material = rarity.Material,
+		Transparency = rarity.Material == Enum.Material.Glass and 0.2 or 0,
+		Anchored = true,
+	})
+	body.Parent = model
+	model.PrimaryPart = body
+	if rarity.Rainbow then
+		CollectionService:AddTag(body, "RainbowBlobby")
+	end
+
+	-- Eyes face the body's front (-Z)
+	for _, side in { -1, 1 } do
+		local eye = newPart({
+			Name = "Eye",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * size * 0.3,
+			Color = Color3.new(1, 1, 1),
+			Material = Enum.Material.SmoothPlastic,
+			Massless = true,
+		})
+		eye.CFrame = body.CFrame * CFrame.new(side * size * 0.2, size * 0.15, -size * 0.38)
+		eye.Parent = model
+		weld(body, eye)
+
+		local pupil = newPart({
+			Name = "Pupil",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * size * 0.15,
+			Color = Color3.new(0.05, 0.05, 0.05),
+			Material = Enum.Material.SmoothPlastic,
+			Massless = true,
+		})
+		pupil.CFrame = eye.CFrame * CFrame.new(0, 0, -size * 0.1)
+		pupil.Parent = model
+		weld(body, pupil)
+	end
+
+	-- Crown for Legendary and above
+	if rarity.Order >= 5 then
+		local crown = newPart({
+			Name = "Crown",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(size * 0.25, size * 0.5, size * 0.5),
+			Color = Color3.fromRGB(255, 215, 0),
+			Material = Enum.Material.Neon,
+			Massless = true,
+		})
+		crown.CFrame = body.CFrame * CFrame.new(0, size * 0.55, 0) * CFrame.Angles(0, 0, math.rad(90))
+		crown.Parent = model
+		weld(body, crown)
+	end
+
+	-- Name tag
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Tag"
+	gui.Size = UDim2.fromOffset(180, 66)
+	gui.StudsOffset = Vector3.new(0, size / 2 + 2, 0)
+	gui.MaxDistance = 90
+	gui.Adornee = body
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.Parent = gui
+	label(gui, def.Name, Color3.new(1, 1, 1), 24, 1)
+	label(gui, def.Rarity, rarity.Rainbow and Color3.fromRGB(255, 120, 255) or rarity.Color, 18, 2)
+	label(gui, Format.Cash(def.Income) .. "/s", Color3.fromRGB(110, 255, 120), 20, 3)
+	gui.Parent = body
+
+	return model
+end
+
+-- Animate Secret (rainbow) Blobbies
+task.spawn(function()
+	while true do
+		local hue = (os.clock() * 0.25) % 1
+		local color = Color3.fromHSV(hue, 0.75, 1)
+		for _, part in CollectionService:GetTagged("RainbowBlobby") do
+			part.Color = color
+		end
+		task.wait(0.1)
+	end
+end)
+
+return BlobbyFactory

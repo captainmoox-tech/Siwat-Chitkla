@@ -1,0 +1,22 @@
+{
+  "name": "StealABlobby",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": {
+        "$className": "Folder",
+        "Config": { "$path": "src/shared/Config.lua" },
+        "Format": { "$path": "src/shared/Format.lua" }
+      }
+    },
+    "ServerScriptService": {
+      "Main": { "$path": "src/server/Main.server.lua" },
+      "Modules": { "$path": "src/server/Modules" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "ClientMain": { "$path": "src/client/ClientMain.client.lua" }
+      }
+    }
+  }
+}
