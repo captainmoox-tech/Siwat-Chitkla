@@ -63,7 +63,7 @@ end
 local function text(parent, props)
 	local t = Instance.new("TextLabel")
 	t.BackgroundTransparency = 1
-	t.Font = Enum.Font.GothamBlack
+	t.Font = Enum.Font.FredokaOne
 	t.TextScaled = true
 	t.TextColor3 = Color3.new(1, 1, 1)
 	for k, v in props do
@@ -76,19 +76,40 @@ local function text(parent, props)
 	return t
 end
 
+local function gradient(parent, top, bottom, rotation)
+	local g = Instance.new("UIGradient")
+	g.Color = ColorSequence.new(top, bottom)
+	g.Rotation = rotation or 90
+	g.Parent = parent
+	return g
+end
+
 local function button(parent, label, color, props)
 	local b = Instance.new("TextButton")
 	b.AutoButtonColor = true
 	b.BackgroundColor3 = color
-	b.Font = Enum.Font.GothamBlack
+	b.Font = Enum.Font.FredokaOne
 	b.TextScaled = true
 	b.TextColor3 = Color3.new(1, 1, 1)
 	b.Text = label
 	for k, v in props or {} do
 		b[k] = v
 	end
-	corner(b, 10)
-	stroke(b, 3)
+	corner(b, 12)
+	stroke(b, 3, color:Lerp(Color3.new(0, 0, 0), 0.55))
+	gradient(b, Color3.new(1, 1, 1), Color3.fromRGB(190, 190, 190))
+	-- Squishy press animation
+	local scale = Instance.new("UIScale")
+	scale.Parent = b
+	b.MouseButton1Down:Connect(function()
+		TweenService:Create(scale, TweenInfo.new(0.08), { Scale = 0.92 }):Play()
+	end)
+	b.MouseButton1Up:Connect(function()
+		TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	end)
+	b.MouseLeave:Connect(function()
+		TweenService:Create(scale, TweenInfo.new(0.2), { Scale = 1 }):Play()
+	end)
 	local pad = Instance.new("UIPadding")
 	pad.PaddingTop = UDim.new(0, 6)
 	pad.PaddingBottom = UDim.new(0, 6)
@@ -105,9 +126,10 @@ local function panel(title, color)
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.Position = UDim2.fromScale(0.5, 0.5)
 	frame.Size = UDim2.fromScale(0.42, 0.62)
-	frame.BackgroundColor3 = Color3.fromRGB(35, 35, 50)
-	corner(frame, 16)
+	frame.BackgroundColor3 = Color3.new(1, 1, 1)
+	corner(frame, 20)
 	stroke(frame, 4, color)
+	gradient(frame, Color3.fromRGB(70, 45, 110), Color3.fromRGB(30, 25, 55))
 	local ratio = Instance.new("UISizeConstraint")
 	ratio.MinSize = Vector2.new(300, 300)
 	ratio.MaxSize = Vector2.new(560, 520)
@@ -137,9 +159,10 @@ local top = Instance.new("Frame")
 top.AnchorPoint = Vector2.new(0.5, 0)
 top.Position = UDim2.new(0.5, 0, 0, 6)
 top.Size = UDim2.fromOffset(320, 100)
-top.BackgroundColor3 = Color3.fromRGB(30, 30, 45)
-top.BackgroundTransparency = 0.15
-corner(top, 14)
+top.BackgroundColor3 = Color3.new(1, 1, 1)
+top.BackgroundTransparency = 0.1
+corner(top, 18)
+gradient(top, Color3.fromRGB(70, 45, 110), Color3.fromRGB(30, 25, 55))
 stroke(top, 3, Color3.fromRGB(110, 255, 120))
 top.Parent = gui
 
@@ -156,7 +179,7 @@ local incomeLabel = text(top, {
 })
 
 local infoLabel = text(top, {
-	Font = Enum.Font.GothamBold,
+	Font = Enum.Font.FredokaOne,
 	Size = UDim2.new(1, -16, 0, 20),
 	Position = UDim2.fromOffset(8, 74),
 	TextColor3 = Color3.fromRGB(200, 220, 255),
@@ -246,7 +269,7 @@ local function addShopItem(item, order)
 	})
 	text(row, {
 		Text = item.Desc,
-		Font = Enum.Font.GothamBold,
+		Font = Enum.Font.FredokaOne,
 		Size = UDim2.new(0.62, 0, 0, 24),
 		Position = UDim2.fromOffset(10, 40),
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -289,7 +312,7 @@ end
 ---------------------------------------------------------------------
 local rebirth = panel("REBIRTH", Color3.fromRGB(170, 110, 255))
 local rebirthInfo = text(rebirth, {
-	Font = Enum.Font.GothamBold,
+	Font = Enum.Font.FredokaOne,
 	Size = UDim2.new(1, -40, 0, 130),
 	Position = UDim2.fromOffset(20, 64),
 	TextWrapped = true,
@@ -426,7 +449,7 @@ end)
 ---------------------------------------------------------------------
 local fusion = panel("FUSION LAB", Color3.fromRGB(40, 230, 210))
 local fusionHint = text(fusion, {
-	Font = Enum.Font.GothamBold,
+	Font = Enum.Font.FredokaOne,
 	Size = UDim2.new(1, -24, 0, 22),
 	Position = UDim2.fromOffset(12, 54),
 	TextColor3 = Color3.fromRGB(200, 255, 250),
@@ -504,5 +527,43 @@ fuseButton.MouseButton1Click:Connect(function()
 	if #selected == 2 then
 		Remotes.Fuse:FireServer(selected[1].Pad, selected[2].Pad)
 		fusion.Visible = false
+	end
+end)
+
+---------------------------------------------------------------------
+-- Blobbies on pads gently bob and sway (visual only, runs on this client)
+---------------------------------------------------------------------
+local CollectionService = game:GetService("CollectionService")
+local bobbing = {} -- [BasePart] = { Home = CFrame, Phase = number }
+
+local function track(body)
+	if body:IsA("BasePart") then
+		bobbing[body] = { Home = body.CFrame, Phase = math.random() * math.pi * 2 }
+	end
+end
+for _, body in CollectionService:GetTagged("PadBlobby") do
+	track(body)
+end
+CollectionService:GetInstanceAddedSignal("PadBlobby"):Connect(track)
+CollectionService:GetInstanceRemovedSignal("PadBlobby"):Connect(function(body)
+	bobbing[body] = nil
+end)
+
+RunService.RenderStepped:Connect(function()
+	local cam = workspace.CurrentCamera
+	if not cam then
+		return
+	end
+	local camPos = cam.CFrame.Position
+	local t = os.clock()
+	for body, info in bobbing do
+		if not body.Parent then
+			bobbing[body] = nil
+		elseif (info.Home.Position - camPos).Magnitude < 160 then
+			local size = body.Size.Y
+			local y = math.abs(math.sin(t * 2.2 + info.Phase)) * size * 0.12
+			local sway = math.sin(t * 1.3 + info.Phase) * 0.12
+			body.CFrame = info.Home * CFrame.new(0, y, 0) * CFrame.Angles(0, sway, 0)
+		end
 	end
 end)

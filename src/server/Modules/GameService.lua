@@ -32,6 +32,42 @@ local lastAction = {} -- [Player] = os.clock() (rate limit for remotes)
 local goldenUntil = 0
 local activeEvent = nil -- "JellyRain" | "GoldenHour" | "BlackoutHeist"
 local rng = Random.new()
+local CollectionService = game:GetService("CollectionService")
+local Debris = game:GetService("Debris")
+
+-- Short burst of sparkles at a position (buy, steal, fuse, rebirth)
+local function burst(position, color, count)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Transparency = 1
+	p.Size = Vector3.one
+	p.Position = position
+	local e = Instance.new("ParticleEmitter")
+	e.Enabled = false
+	e.Color = ColorSequence.new(color, Color3.new(1, 1, 1))
+	e.LightEmission = 1
+	e.Lifetime = NumberRange.new(0.6, 1.2)
+	e.Speed = NumberRange.new(12, 22)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Drag = 4
+	e.Acceleration = Vector3.new(0, -10, 0)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(1, 0) })
+	e.Parent = p
+	p.Parent = workspace
+	e:Emit(count or 30)
+	Debris:AddItem(p, 2)
+end
+
+local function burstAt(player, color, count)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if root then
+		burst(root.Position, color, count)
+	end
+end
 
 ---------------------------------------------------------------------
 -- Helpers
@@ -275,6 +311,8 @@ local function spawnPadBlobby(player, padIndex, entry)
 	model:SetAttribute("OwnerUserId", player.UserId)
 	model.Parent = base.BlobbyFolder
 	base.PadModels[padIndex] = model
+	CollectionService:AddTag(model.PrimaryPart, "PadBlobby")
+	burst(model.PrimaryPart.Position, Config.Rarities[def.Rarity].Color, 18)
 
 	local body = model.PrimaryPart
 	local label = def.Name .. " Lv" .. entry.Lvl
@@ -307,7 +345,7 @@ local function refreshPadVisuals(player)
 			local t = Instance.new("TextLabel")
 			t.BackgroundTransparency = 1
 			t.Size = UDim2.fromScale(1, 1)
-			t.Font = Enum.Font.GothamBold
+			t.Font = Enum.Font.FredokaOne
 			t.TextScaled = true
 			t.TextColor3 = Color3.new(1, 1, 1)
 			t.Text = "Extra Slots pass"
@@ -467,6 +505,7 @@ local function spawnConveyorBlobby()
 		giveBlobby(player, { Id = def.Id, Lvl = 1 })
 		Analytics.Cash(player, "Sink", def.Price, data.Cash, "Shop", "Blobby_" .. def.Id)
 		Analytics.Step(player, data, 2)
+		burstAt(player, Color3.fromRGB(110, 255, 120), 25)
 		notify(player, "You got " .. def.Name .. "!", "good")
 		if Config.Rarities[def.Rarity].Order >= 5 then
 			notify(nil, player.DisplayName .. " bought a " .. def.Rarity:upper() .. " " .. def.Name .. "! Go steal it!", "rare")
@@ -557,6 +596,7 @@ local function endCarry(thief, outcome)
 			data.TotalSteals = (data.TotalSteals or 0) + 1
 			updateStats(thief)
 			Analytics.Step(thief, data, 3)
+			burstAt(thief, Color3.fromRGB(255, 220, 60), 45)
 			Analytics.Event(thief, "Steal", 1)
 			notify(thief, "You stole " .. name .. " (Lv" .. c.Entry.Lvl .. ")!", "good")
 			if owner.Parent then
@@ -734,6 +774,7 @@ local function handleFuse(player, padA, padB)
 	giveBlobby(player, { Id = result.Id, Lvl = 1 }, padA)
 	Analytics.Cash(player, "Sink", cost, data.Cash, "Gameplay", "Fusion")
 	Analytics.Step(player, data, 4)
+	burstAt(player, secret and Color3.fromRGB(255, 120, 255) or Color3.fromRGB(80, 255, 230), secret and 80 or 40)
 	if secret then
 		Analytics.Event(player, "SecretFusion_" .. result.Id, 1)
 	end
@@ -868,6 +909,7 @@ local function handleRebirth(player)
 	data.Rebirths += 1
 	Analytics.Cash(player, "Sink", cost, Config.StartCash, "Gameplay", "Rebirth")
 	Analytics.Step(player, data, 5)
+	burstAt(player, Color3.fromRGB(255, 200, 60), 90)
 	Analytics.Event(player, "Rebirth", data.Rebirths)
 	data.Pads = {}
 	for padIndex in base.PadModels do

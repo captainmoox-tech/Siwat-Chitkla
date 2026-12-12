@@ -133,7 +133,7 @@ local function label(parent, text, color, size, order)
 	local t = Instance.new("TextLabel")
 	t.BackgroundTransparency = 1
 	t.Size = UDim2.new(1, 0, 0, size)
-	t.Font = Enum.Font.GothamBlack
+	t.Font = Enum.Font.FredokaOne
 	t.TextScaled = true
 	t.Text = text
 	t.TextColor3 = color
@@ -196,6 +196,68 @@ function BlobbyFactory.Create(def, level)
 		pupil.CFrame = eye.CFrame * CFrame.new(0, 0, -size * 0.1)
 		pupil.Parent = model
 		weld(body, pupil)
+	end
+
+	-- Shine highlight, blush cheeks and a little mouth make them look like jelly toys
+	local shine = newPart({
+		Name = "Shine",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.one * size * 0.22,
+		Color = Color3.new(1, 1, 1),
+		Material = Enum.Material.SmoothPlastic,
+		Transparency = 0.25,
+		Massless = true,
+	})
+	shine.CFrame = body.CFrame * CFrame.new(-size * 0.22, size * 0.32, -size * 0.25)
+	shine.Parent = model
+	weld(body, shine)
+	for _, side in { -1, 1 } do
+		local cheek = newPart({
+			Name = "Cheek",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * size * 0.14,
+			Color = Color3.fromRGB(255, 120, 160),
+			Material = Enum.Material.SmoothPlastic,
+			Transparency = 0.2,
+			Massless = true,
+		})
+		cheek.CFrame = body.CFrame * CFrame.new(side * size * 0.3, -size * 0.04, -size * 0.38)
+		cheek.Parent = model
+		weld(body, cheek)
+	end
+	local mouth = newPart({
+		Name = "Mouth",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.one * size * 0.1,
+		Color = Color3.fromRGB(60, 20, 30),
+		Material = Enum.Material.SmoothPlastic,
+		Massless = true,
+	})
+	mouth.CFrame = body.CFrame * CFrame.new(0, -size * 0.1, -size * 0.46)
+	mouth.Parent = model
+	weld(body, mouth)
+
+	-- Rarer Blobbies glow and sparkle more
+	if rarity.Order >= 3 then
+		local glow = Instance.new("PointLight")
+		glow.Color = rarity.Color
+		glow.Range = size * 2 + 4
+		glow.Brightness = rarity.Order >= 5 and 1.5 or 0.8
+		glow.Shadows = false
+		glow.Parent = body
+	end
+	if rarity.Order >= 4 then
+		local fx = Instance.new("ParticleEmitter")
+		fx.Name = "Sparkles"
+		fx.Color = ColorSequence.new(rarity.Rainbow and Color3.fromRGB(255, 160, 255) or rarity.Color)
+		fx.LightEmission = 1
+		fx.Rate = (rarity.Order - 3) * 4
+		fx.Lifetime = NumberRange.new(0.8, 1.6)
+		fx.Speed = NumberRange.new(1, 3)
+		fx.SpreadAngle = Vector2.new(180, 180)
+		fx.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.12), NumberSequenceKeypoint.new(1, 0) })
+		fx.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) })
+		fx.Parent = body
 	end
 
 	-- Crown for Legendary and above
