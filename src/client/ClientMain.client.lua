@@ -228,7 +228,7 @@ local side = Instance.new("Frame")
 side.BackgroundTransparency = 1
 side.AnchorPoint = Vector2.new(0, 0.5)
 side.Position = UDim2.new(0, 10, 0.5, 0)
-side.Size = UDim2.fromOffset(130, 140)
+side.Size = UDim2.fromOffset(130, 210)
 side.Parent = gui
 local sideLayout = Instance.new("UIListLayout")
 sideLayout.Padding = UDim.new(0, 10)
@@ -236,6 +236,44 @@ sideLayout.Parent = side
 
 local shopButton = button(side, "SHOP", Color3.fromRGB(255, 170, 30), { Size = UDim2.fromOffset(130, 60) })
 local rebirthButton = button(side, "REBIRTH", Color3.fromRGB(150, 80, 255), { Size = UDim2.fromOffset(130, 60) })
+local trapButton = button(side, "GOO TRAP", Color3.fromRGB(70, 200, 70), { Size = UDim2.fromOffset(130, 60) })
+trapButton.LayoutOrder = 3
+local function refreshTrap()
+	local cost = Config.TrapCost(player:GetAttribute("Rebirths") or 0)
+	trapButton.Text = "GOO TRAP\n" .. Format.Cash(cost)
+end
+player:GetAttributeChangedSignal("Rebirths"):Connect(refreshTrap)
+refreshTrap()
+trapButton.MouseButton1Click:Connect(function()
+	Remotes.PlaceTrap:FireServer()
+end)
+
+-- Green goo splat when you grab a Goo Trap
+local goo = Instance.new("Frame")
+goo.Size = UDim2.fromScale(1, 1)
+goo.BackgroundColor3 = Color3.fromRGB(80, 230, 80)
+goo.BackgroundTransparency = 1
+goo.ZIndex = 50
+goo.Parent = gui
+local gooText = text(goo, {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.4),
+	Size = UDim2.fromOffset(600, 90),
+	Text = "GOO'D!",
+	TextColor3 = Color3.fromRGB(230, 255, 230),
+	TextTransparency = 1,
+	ZIndex = 51,
+})
+local gooStroke = gooText:FindFirstChildOfClass("UIStroke")
+gooStroke.Transparency = 1
+player:GetAttributeChangedSignal("GooedAt"):Connect(function()
+	gooStroke.Transparency = 0
+	TweenService:Create(gooStroke, TweenInfo.new(2.5), { Transparency = 1 }):Play()
+	goo.BackgroundTransparency = 0.25
+	gooText.TextTransparency = 0
+	TweenService:Create(goo, TweenInfo.new(2.5), { BackgroundTransparency = 1 }):Play()
+	TweenService:Create(gooText, TweenInfo.new(2.5), { TextTransparency = 1 }):Play()
+end)
 
 ---------------------------------------------------------------------
 -- Shop

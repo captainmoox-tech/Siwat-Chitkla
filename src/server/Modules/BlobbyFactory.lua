@@ -147,7 +147,8 @@ local function label(parent, text, color, size, order)
 end
 
 -- Creates a Blobby model. The Body is anchored; other parts are welded to it.
-function BlobbyFactory.Create(def, level)
+function BlobbyFactory.Create(def, level, extra)
+	extra = extra or {}
 	level = level or 1
 	local rarity = Config.Rarities[def.Rarity]
 	local size = BlobbyFactory.SizeOf(def, level)
@@ -278,7 +279,7 @@ function BlobbyFactory.Create(def, level)
 	-- Name tag
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Tag"
-	gui.Size = UDim2.fromOffset(180, 86)
+	gui.Size = UDim2.fromOffset(180, 110)
 	gui.StudsOffset = Vector3.new(0, size / 2 + 2, 0)
 	gui.MaxDistance = 90
 	gui.Adornee = body
@@ -292,6 +293,11 @@ function BlobbyFactory.Create(def, level)
 	if level > 1 then
 		local maxed = level >= Config.MaxLevel
 		label(gui, maxed and "MAX SIZE" or ("Lv " .. level), maxed and Color3.fromRGB(255, 90, 90) or Color3.fromRGB(255, 230, 120), 18, 4)
+	end
+	if extra.Homesick then
+		label(gui, "Homesick :(", Color3.fromRGB(140, 200, 255), 18, 5)
+	elseif extra.Mood then
+		label(gui, extra.Mood, extra.Mood == "Snitch" and Color3.fromRGB(255, 160, 90) or Color3.fromRGB(255, 150, 220), 18, 5)
 	end
 	gui.Parent = body
 

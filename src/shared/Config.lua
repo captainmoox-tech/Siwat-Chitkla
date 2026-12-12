@@ -143,4 +143,23 @@ Config.Events = {
 	BlackoutHeist = { Title = "BLACKOUT HEIST", Desc = "All base locks are OFF! Raid everyone!", Duration = 60 },
 }
 
+
+-- "Blobbies have feelings": moods, homesickness and Goo Traps
+Config.Moods = {
+	{ Key = "Snitch", Chance = 0.2, Label = "Snitch" }, -- yells the thief's name to the whole server
+	{ Key = "Clingy", Chance = 0.15, Label = "Clingy" }, -- may slip out of a thief's hands and waddle home
+}
+Config.ClingyGrace = 2 -- seconds before a Clingy Blobby can slip
+Config.ClingySlipInterval = 2
+Config.ClingySlipChance = 0.12
+Config.HomesickDuration = 180 -- seconds a stolen Blobby misses its old owner
+Config.HomesickTick = 20
+Config.HomesickChance = 0.25 -- chance per tick to run away home
+Config.HomesickWalkTime = 14 -- seconds to waddle home (anyone can grab it on the way)
+Config.TrapCost = function(rebirths)
+	return 2500 * (rebirths + 1)
+end
+Config.MaxTraps = 2
+Config.GooSlowTime = 4
+
 return Config

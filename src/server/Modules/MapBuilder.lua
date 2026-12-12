@@ -453,7 +453,7 @@ local function decorateConveyor(parent)
 			decor({
 				Name = "Chevron",
 				Size = Vector3.new(0.6, 0.1, 5),
-				CFrame = CFrame.new(x, 1.02, side * 1.6) * CFrame.Angles(0, math.rad(side * 35), 0),
+				CFrame = CFrame.new(x, 1.02, side * 1.6) * CFrame.Angles(0, math.rad(-side * 35), 0),
 				Color = Color3.fromRGB(120, 230, 255),
 				Material = Enum.Material.Neon,
 			}, parent)

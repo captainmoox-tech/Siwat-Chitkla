@@ -69,6 +69,17 @@ local function burstAt(player, color, count)
 	end
 end
 
+local function rollMood()
+	local r = rng:NextNumber()
+	for _, mood in Config.Moods do
+		if r < mood.Chance then
+			return mood.Key
+		end
+		r -= mood.Chance
+	end
+	return nil
+end
+
 ---------------------------------------------------------------------
 -- Helpers
 ---------------------------------------------------------------------
@@ -178,7 +189,7 @@ local function updateIncome(player)
 	local sum = 0
 	for _, entry in data.Pads do
 		local def = BlobbyFactory.GetDef(entry.Id)
-		if def then
+		if def and not entry.Trap then
 			sum += def.Income * BlobbyFactory.GrowthMult(entry.Lvl)
 		end
 	end
@@ -292,6 +303,9 @@ local function clearPadModel(base, padIndex)
 end
 
 local function sellValue(entry)
+	if entry.Trap then
+		return 0
+	end
 	local def = BlobbyFactory.GetDef(entry.Id)
 	return math.floor(def.Price * Config.SellRefund * BlobbyFactory.GrowthMult(entry.Lvl))
 end
@@ -306,7 +320,7 @@ local function spawnPadBlobby(player, padIndex, entry)
 
 	local pad = base.Pads[padIndex]
 	local size = BlobbyFactory.SizeOf(def, entry.Lvl)
-	local model = BlobbyFactory.Create(def, entry.Lvl)
+	local model = BlobbyFactory.Create(def, entry.Lvl, { Mood = entry.Mood, Homesick = entry.Home ~= nil })
 	model:PivotTo(pad.CFrame * CFrame.new(0, pad.Size.Y / 2 + size / 2, 0))
 	model:SetAttribute("OwnerUserId", player.UserId)
 	model.Parent = base.BlobbyFolder
@@ -317,7 +331,7 @@ local function spawnPadBlobby(player, padIndex, entry)
 	local body = model.PrimaryPart
 	local label = def.Name .. " Lv" .. entry.Lvl
 	local steal = makePrompt(body, "Steal", player.UserId, "Steal", label, Enum.KeyCode.E, 1.2)
-	local sell = makePrompt(body, "Sell", player.UserId, "Sell " .. Format.Cash(sellValue(entry)), label, Enum.KeyCode.F, 1)
+	local sell = makePrompt(body, "Sell", player.UserId, entry.Trap and "Remove Trap" or ("Sell " .. Format.Cash(sellValue(entry))), entry.Trap and "Your Goo Trap" or label, Enum.KeyCode.F, 1)
 	steal.Triggered:Connect(function(thief)
 		handleSteal(thief, player, padIndex)
 	end)
@@ -369,7 +383,9 @@ local function giveBlobby(player, entry, preferredPad)
 	data.Pads[tostring(pad)] = entry
 	spawnPadBlobby(player, pad, entry)
 	updateIncome(player)
-	discover(player, entry.Id)
+	if not entry.Trap then
+		discover(player, entry.Id)
+	end
 	return true
 end
 
@@ -502,7 +518,7 @@ local function spawnConveyorBlobby()
 		sold = true
 		setCash(player, data.Cash - def.Price)
 		model:Destroy()
-		giveBlobby(player, { Id = def.Id, Lvl = 1 })
+		giveBlobby(player, { Id = def.Id, Lvl = 1, Mood = rollMood() })
 		Analytics.Cash(player, "Sink", def.Price, data.Cash, "Shop", "Blobby_" .. def.Id)
 		Analytics.Step(player, data, 2)
 		burstAt(player, Color3.fromRGB(110, 255, 120), 25)
@@ -568,7 +584,11 @@ handleSell = function(player, padIndex)
 	clearPadModel(base, padIndex)
 	setCash(player, data.Cash + refund)
 	updateIncome(player)
-	notify(player, "Sold " .. def.Name .. " for " .. Format.Cash(refund), "info")
+	if entry.Trap then
+		notify(player, "Goo Trap removed.", "info")
+	else
+		notify(player, "Sold " .. def.Name .. " for " .. Format.Cash(refund), "info")
+	end
 end
 
 ---------------------------------------------------------------------
@@ -585,12 +605,20 @@ local function endCarry(thief, outcome)
 	end
 	thief:SetAttribute("Carrying", nil)
 	applyWalkSpeed(thief)
+	if c.Highlight then
+		c.Highlight:Destroy()
+	end
 
 	local def = BlobbyFactory.GetDef(c.Entry.Id)
 	local name = def and def.Name or c.Entry.Id
 	local owner = c.Owner
 
 	if outcome == "delivered" then
+		if owner.Parent and owner ~= thief then
+			c.Entry.Home = owner.UserId
+			c.Entry.HomeName = owner.DisplayName
+			c.Entry.HomeUntil = os.time() + Config.HomesickDuration
+		end
 		if giveBlobby(thief, c.Entry) then
 			local data = DataService.Get(thief)
 			data.TotalSteals = (data.TotalSteals or 0) + 1
@@ -609,6 +637,7 @@ local function endCarry(thief, outcome)
 		end
 		notify(thief, "Your base is full! " .. name .. " ran home.", "bad")
 	end
+	c.Entry.Home, c.Entry.HomeName, c.Entry.HomeUntil = nil, nil, nil
 
 	-- Return to the owner
 	if owner.Parent and DataService.Get(owner) then
@@ -618,6 +647,8 @@ local function endCarry(thief, outcome)
 		if outcome == "tagged" then
 			notify(owner, "You saved your " .. name .. "!", "good")
 			notify(thief, owner.DisplayName .. " caught you!", "bad")
+		elseif outcome == "slipped" then
+			notify(nil, name .. " slipped out of " .. thief.DisplayName .. "'s hands and waddled home to " .. owner.DisplayName .. "!", "rare")
 		end
 	end
 end
@@ -658,6 +689,31 @@ handleSteal = function(thief, owner, padIndex)
 	clearPadModel(base, padIndex)
 	updateIncome(owner)
 
+	if entry.Trap then
+		-- GOO TRAP! The "Blobby" was a fake.
+		burst(root.Position, Color3.fromRGB(90, 255, 90), 120)
+		thief:SetAttribute("GooedAt", os.clock())
+		hum.WalkSpeed = 6
+		root.AssemblyLinearVelocity = Vector3.new(0, 90, 0)
+		notify(nil, thief.DisplayName .. " got GOO'D by " .. owner.DisplayName .. "'s Trap Blobby!", "rare")
+		notify(owner, "Your Goo Trap got " .. thief.DisplayName .. "!", "good")
+		Analytics.Event(owner, "TrapTriggered", 1)
+		task.delay(1.2, function()
+			if thief.Character and map then
+				local spawnPart = map.Folder:FindFirstChild("CenterSpawn")
+				if spawnPart then
+					thief.Character:PivotTo(spawnPart.CFrame * CFrame.new(0, 4, 0))
+				end
+			end
+		end)
+		task.delay(Config.GooSlowTime, function()
+			if thief.Parent then
+				applyWalkSpeed(thief)
+			end
+		end)
+		return
+	end
+
 	-- Carry it above the thief's head
 	local model = BlobbyFactory.Create(def, entry.Lvl)
 	local size = BlobbyFactory.SizeOf(def, entry.Lvl)
@@ -675,7 +731,28 @@ handleSteal = function(thief, owner, padIndex)
 	w.Parent = model.PrimaryPart
 	model.Parent = thief.Character
 
-	carrying[thief] = { Entry = entry, Owner = owner, OwnerPad = padIndex, Model = model, StartedAt = os.clock() }
+	local c = { Entry = entry, Owner = owner, OwnerPad = padIndex, Model = model, StartedAt = os.clock() }
+	carrying[thief] = c
+	if entry.Mood == "Snitch" then
+		local h = Instance.new("Highlight")
+		h.FillColor = Color3.fromRGB(255, 80, 80)
+		h.OutlineColor = Color3.new(1, 1, 1)
+		h.FillTransparency = 0.6
+		h.Parent = thief.Character
+		c.Highlight = h
+		notify(nil, def.Name .. ": \"HELP!! " .. thief.DisplayName .. " is stealing me from " .. owner.DisplayName .. "!\"", "rare")
+	elseif entry.Mood == "Clingy" then
+		task.spawn(function()
+			task.wait(Config.ClingyGrace)
+			while carrying[thief] == c do
+				if rng:NextNumber() < Config.ClingySlipChance then
+					endCarry(thief, "slipped")
+					break
+				end
+				task.wait(Config.ClingySlipInterval)
+			end
+		end)
+	end
 	thief:SetAttribute("Carrying", def.Name .. " Lv" .. entry.Lvl)
 	hum.WalkSpeed = walkSpeedFor(thief)
 	notify(thief, "Run back to your base!", "info")
@@ -690,7 +767,7 @@ local function growTick()
 		if baseOf[player] then
 			local grew = false
 			for key, entry in data.Pads do
-				if entry.Lvl < Config.MaxLevel then
+				if entry.Lvl < Config.MaxLevel and not entry.Trap then
 					entry.Lvl += 1
 					grew = true
 					spawnPadBlobby(player, tonumber(key), entry)
@@ -718,7 +795,7 @@ local function openFusion(player)
 	local list = {}
 	for key, entry in data.Pads do
 		local def = BlobbyFactory.GetDef(entry.Id)
-		if def then
+		if def and not entry.Trap then
 			table.insert(list, {
 				Pad = tonumber(key),
 				Id = entry.Id,
@@ -751,7 +828,7 @@ local function handleFuse(player, padA, padB)
 	local a, b = data.Pads[keyA], data.Pads[keyB]
 	local defA = a and BlobbyFactory.GetDef(a.Id)
 	local defB = b and BlobbyFactory.GetDef(b.Id)
-	if not defA or not defB then
+	if not defA or not defB or a.Trap or b.Trap then
 		notify(player, "Those Blobbies aren't in your base anymore.", "bad")
 		return
 	end
@@ -771,7 +848,7 @@ local function handleFuse(player, padA, padB)
 	clearPadModel(base, padB)
 
 	local firstTime = not data.Discovered[result.Id]
-	giveBlobby(player, { Id = result.Id, Lvl = 1 }, padA)
+	giveBlobby(player, { Id = result.Id, Lvl = 1, Mood = rollMood() }, padA)
 	Analytics.Cash(player, "Sink", cost, data.Cash, "Gameplay", "Fusion")
 	Analytics.Step(player, data, 4)
 	burstAt(player, secret and Color3.fromRGB(255, 120, 255) or Color3.fromRGB(80, 255, 230), secret and 80 or 40)
@@ -816,7 +893,7 @@ local function dropRainBlobby()
 		end
 		taken = true
 		model:Destroy()
-		giveBlobby(player, { Id = def.Id, Lvl = 1 })
+		giveBlobby(player, { Id = def.Id, Lvl = 1, Mood = rollMood() })
 		notify(player, "You caught a free " .. def.Name .. "!", "good")
 	end)
 
@@ -1000,6 +1077,9 @@ local function onPlayerAdded(player)
 	stats.Parent = player
 
 	passes[player] = GameService.PassChecker(player) or {}
+	if RunService:IsStudio() and not loadedOk then
+		data.Cash = math.max(data.Cash, 1000000) -- test money, Studio only
+	end
 	setCash(player, data.Cash)
 
 	local base = assignBase(player)
@@ -1056,6 +1136,160 @@ function GameService.SetPass(player, key, owned)
 end
 
 ---------------------------------------------------------------------
+-- Homesick Blobbies: stolen Blobbies sometimes waddle back to their old owner
+---------------------------------------------------------------------
+local function clearHome(entry)
+	entry.Home, entry.HomeName, entry.HomeUntil = nil, nil, nil
+end
+
+local function walkHome(thief, entry, fromPos, owner)
+	local def = BlobbyFactory.GetDef(entry.Id)
+	local ownerBase = baseOf[owner]
+	if not def or not ownerBase then
+		return
+	end
+	local size = BlobbyFactory.SizeOf(def, entry.Lvl)
+	local model = BlobbyFactory.Create(def, entry.Lvl, { Homesick = true })
+	local tag = model.PrimaryPart:FindFirstChild("Tag")
+	local target = ownerBase.EntranceCFrame.Position
+	local startPos = Vector3.new(fromPos.X, size / 2 + 0.5, fromPos.Z)
+	local endPos = Vector3.new(target.X, size / 2 + 0.5, target.Z)
+	model:PivotTo(CFrame.lookAt(startPos, endPos))
+	model.Parent = map.EventFolder
+	if tag then
+		tag.StudsOffset += Vector3.new(0, 1, 0)
+	end
+	notify(nil, def.Name .. " misses " .. owner.DisplayName .. " and is waddling home! Grab it!", "rare")
+
+	local done = false
+	local prompt = makePrompt(model.PrimaryPart, "Grab", 0, "Grab", def.Name .. " (homesick)", Enum.KeyCode.E, 0.5)
+	prompt.Triggered:Connect(function(grabber)
+		if done or not baseOf[grabber] or carrying[grabber] then
+			return
+		end
+		if not findFreePad(grabber) then
+			notify(grabber, "Your base is full!", "bad")
+			return
+		end
+		done = true
+		model:Destroy()
+		if grabber == owner then
+			clearHome(entry)
+			notify(nil, owner.DisplayName .. " caught their runaway " .. def.Name .. "! Reunited!", "good")
+		else
+			entry.Home, entry.HomeName = owner.UserId, owner.DisplayName
+			entry.HomeUntil = os.time() + Config.HomesickDuration
+			notify(nil, grabber.DisplayName .. " snatched the runaway " .. def.Name .. "!", "rare")
+		end
+		giveBlobby(grabber, entry)
+		burstAt(grabber, Color3.fromRGB(140, 200, 255), 30)
+	end)
+
+	task.spawn(function()
+		local t0 = os.clock()
+		while not done and model.Parent do
+			local a = math.clamp((os.clock() - t0) / Config.HomesickWalkTime, 0, 1)
+			local pos = startPos:Lerp(endPos, a) + Vector3.new(0, math.abs(math.sin(os.clock() * 9)) * size * 0.25, 0)
+			model:PivotTo(CFrame.lookAt(pos, endPos + Vector3.new(0, pos.Y - endPos.Y, 0)))
+			if a >= 1 then
+				break
+			end
+			task.wait(0.05)
+		end
+		if done then
+			return
+		end
+		done = true
+		model:Destroy()
+		clearHome(entry)
+		if owner.Parent and baseOf[owner] and giveBlobby(owner, entry) then
+			notify(nil, def.Name .. " made it all the way home to " .. owner.DisplayName .. "!", "good")
+			burstAt(owner, Color3.fromRGB(140, 200, 255), 40)
+		elseif thief.Parent and baseOf[thief] and giveBlobby(thief, entry) then
+			notify(thief, def.Name .. " couldn't get home, so it came back to you.", "info")
+		end
+	end)
+end
+
+local function homesickTick()
+	local now = os.time()
+	for player, data in DataService.All() do
+		local base = baseOf[player]
+		if base then
+			for key, entry in data.Pads do
+				if entry.Home and not carrying[player] then
+					local owner = Players:GetPlayerByUserId(entry.Home)
+					if now > (entry.HomeUntil or 0) or not owner or not baseOf[owner] then
+						clearHome(entry)
+						spawnPadBlobby(player, tonumber(key), entry)
+						local def = BlobbyFactory.GetDef(entry.Id)
+						if def then
+							notify(player, def.Name .. " stopped crying. It loves its new home!", "good")
+						end
+					elseif rng:NextNumber() < Config.HomesickChance then
+						local pad = base.Pads[tonumber(key)]
+						local fromPos = pad and pad.Position or base.SpawnCFrame.Position
+						data.Pads[key] = nil
+						clearPadModel(base, tonumber(key))
+						updateIncome(player)
+						notify(player, "Oh no! Your stolen Blobby ran away to its old home!", "bad")
+						walkHome(player, entry, fromPos, owner)
+					end
+				end
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------------
+-- Goo Traps: a fake Blobby that splats thieves
+---------------------------------------------------------------------
+local TRAP_BAIT = {}
+for _, def in Config.Blobbies do
+	local r = Config.Rarities[def.Rarity]
+	if r.Order >= 4 and r.Weight > 0 and not r.Hybrid then
+		table.insert(TRAP_BAIT, def.Id)
+	end
+end
+
+local function trapCost(data)
+	return Config.TrapCost(data.Rebirths or 0)
+end
+
+local function handlePlaceTrap(player)
+	if rateLimited(player, 1) then
+		return
+	end
+	local data = DataService.Get(player)
+	if not data or not baseOf[player] or carrying[player] then
+		return
+	end
+	local traps = 0
+	for _, entry in data.Pads do
+		if entry.Trap then
+			traps += 1
+		end
+	end
+	if traps >= Config.MaxTraps then
+		notify(player, "You already have " .. Config.MaxTraps .. " Goo Traps out!", "bad")
+		return
+	end
+	local cost = trapCost(data)
+	if data.Cash < cost then
+		notify(player, "A Goo Trap costs " .. Format.Cash(cost), "bad")
+		return
+	end
+	if not findFreePad(player) or #TRAP_BAIT == 0 then
+		notify(player, "Your base is full!", "bad")
+		return
+	end
+	setCash(player, data.Cash - cost)
+	giveBlobby(player, { Id = TRAP_BAIT[rng:NextInteger(1, #TRAP_BAIT)], Lvl = rng:NextInteger(3, 8), Trap = true })
+	Analytics.Cash(player, "Sink", cost, data.Cash, "Gameplay", "GooTrap")
+	notify(player, "Goo Trap placed! It looks like a juicy Blobby. Wait for a thief...", "good")
+end
+
+---------------------------------------------------------------------
 -- Start
 ---------------------------------------------------------------------
 local function newRemote(folder, name)
@@ -1079,10 +1313,12 @@ function GameService.Start(builtMap)
 	newRemote(folder, "Rebirth")
 	newRemote(folder, "OpenFusion")
 	newRemote(folder, "Fuse")
+	newRemote(folder, "PlaceTrap")
 	folder.Parent = ReplicatedStorage
 
 	remotes.Rebirth.OnServerEvent:Connect(handleRebirth)
 	remotes.Fuse.OnServerEvent:Connect(handleFuse)
+	remotes.PlaceTrap.OnServerEvent:Connect(handlePlaceTrap)
 	map.FusionPrompt.Triggered:Connect(openFusion)
 
 	for _, base in map.Bases do
@@ -1115,6 +1351,14 @@ function GameService.Start(builtMap)
 					setCash(player, data.Cash + income)
 				end
 			end
+		end
+	end)
+
+	-- Homesick Blobbies
+	task.spawn(function()
+		while true do
+			task.wait(Config.HomesickTick)
+			homesickTick()
 		end
 	end)
 
