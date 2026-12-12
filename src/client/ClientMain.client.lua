@@ -618,14 +618,16 @@ for _, child in guide:GetChildren() do
 		child.Size = UDim2.new(1, -140, 0, 44) -- leave room for the language and close buttons
 	end
 end
-guide.Size = UDim2.fromScale(0.5, 0.66)
+guide.Size = UDim2.fromScale(0.62, 0.8) -- big on phones, capped on PC
 guide:FindFirstChildOfClass("UISizeConstraint").MaxSize = Vector2.new(640, 520)
 guide.ZIndex = 20
 
 local bigIcon = Instance.new("TextLabel")
 bigIcon.AnchorPoint = Vector2.new(0.5, 0)
-bigIcon.Position = UDim2.new(0.5, 0, 0, 60)
-bigIcon.Size = UDim2.fromOffset(90, 90)
+bigIcon.Position = UDim2.new(0.5, 0, 0.12, 0)
+bigIcon.Size = UDim2.fromScale(0.18, 0.18)
+local iconRatio = Instance.new("UIAspectRatioConstraint")
+iconRatio.Parent = bigIcon
 bigIcon.Font = Enum.Font.FredokaOne
 bigIcon.TextScaled = true
 bigIcon.TextColor3 = Color3.new(1, 1, 1)
@@ -635,32 +637,37 @@ bigIcon.Parent = guide
 
 local pageTitle = text(guide, {
 	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 158),
-	Size = UDim2.new(1, -40, 0, 44),
+	Position = UDim2.new(0.5, 0, 0.31, 0),
+	Size = UDim2.new(1, -40, 0.1, 0),
 })
 local pageBody = text(guide, {
 	Font = Enum.Font.BuilderSansBold,
 	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 208),
-	Size = UDim2.new(1, -40, 1, -316),
+	Position = UDim2.new(0.5, 0, 0.42, 0),
+	Size = UDim2.new(1, -40, 0.34, 0),
 	TextWrapped = true,
 	TextColor3 = Color3.fromRGB(240, 240, 255),
 })
+for label, maxSize in { [pageTitle] = 40, [pageBody] = 26 } do
+	local limit = Instance.new("UITextSizeConstraint")
+	limit.MaxTextSize = maxSize
+	limit.Parent = label
+end
 local pageDots = text(guide, {
 	AnchorPoint = Vector2.new(0.5, 1),
-	Position = UDim2.new(0.5, 0, 1, -76),
-	Size = UDim2.fromOffset(200, 20),
+	Position = UDim2.new(0.5, 0, 0.82, 0),
+	Size = UDim2.new(0.4, 0, 0.04, 0),
 	TextColor3 = Color3.fromRGB(200, 200, 230),
 })
 local backButton = button(guide, "<", Color3.fromRGB(110, 110, 140), {
 	AnchorPoint = Vector2.new(0, 1),
-	Position = UDim2.new(0, 16, 1, -14),
-	Size = UDim2.new(0.22, 0, 0, 54),
+	Position = UDim2.new(0, 16, 1, -12),
+	Size = UDim2.new(0.22, 0, 0.13, 0),
 })
 local nextButton = button(guide, "NEXT >", Color3.fromRGB(60, 200, 90), {
 	AnchorPoint = Vector2.new(1, 1),
-	Position = UDim2.new(1, -16, 1, -14),
-	Size = UDim2.new(0.4, 0, 0, 54),
+	Position = UDim2.new(1, -16, 1, -12),
+	Size = UDim2.new(0.4, 0, 0.13, 0),
 })
 local langButton = button(guide, isThai and "EN" or "ไทย", Color3.fromRGB(80, 140, 255), {
 	Position = UDim2.new(1, -112, 0, 8),
@@ -694,8 +701,8 @@ local function showPage()
 	nextButton.Font = isThai and Enum.Font.BuilderSansBold or Enum.Font.FredokaOne
 	langButton.Text = isThai and "EN" or "ไทย"
 	-- little pop each page
-	bigIcon.Size = UDim2.fromOffset(60, 60)
-	TweenService:Create(bigIcon, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(90, 90) }):Play()
+	bigIcon.Size = UDim2.fromScale(0.12, 0.12)
+	TweenService:Create(bigIcon, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Size = UDim2.fromScale(0.18, 0.18) }):Play()
 end
 
 local function openGuide()
@@ -734,11 +741,18 @@ helpButton.MouseButton1Click:Connect(function()
 	end
 end)
 
-task.delay(3.3, function()
-	if player:GetAttribute("NewPlayer") then
-		openGuide()
+-- Open the guide once for first-timers (the server may take a few seconds to load their save)
+local guideShown = false
+local joinTime = os.clock()
+local function maybeOpenGuide()
+	if guideShown or not player:GetAttribute("NewPlayer") or os.clock() - joinTime > 60 then
+		return
 	end
-end)
+	guideShown = true
+	task.delay(math.max(0, 3.3 - (os.clock() - joinTime)), openGuide)
+end
+player:GetAttributeChangedSignal("NewPlayer"):Connect(maybeOpenGuide)
+maybeOpenGuide()
 
 ---------------------------------------------------------------------
 -- Welcome splash: big bouncy title when you join
