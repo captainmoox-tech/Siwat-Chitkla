@@ -13,6 +13,7 @@ local Format = require(Shared:WaitForChild("Format"))
 local Modules = script.Parent
 local DataService = require(Modules:WaitForChild("DataService"))
 local BlobbyFactory = require(Modules:WaitForChild("BlobbyFactory"))
+local Analytics = require(Modules:WaitForChild("Analytics"))
 
 local GameService = {}
 
@@ -464,6 +465,8 @@ local function spawnConveyorBlobby()
 		setCash(player, data.Cash - def.Price)
 		model:Destroy()
 		giveBlobby(player, { Id = def.Id, Lvl = 1 })
+		Analytics.Cash(player, "Sink", def.Price, data.Cash, "Shop", "Blobby_" .. def.Id)
+		Analytics.Step(player, data, 2)
 		notify(player, "You got " .. def.Name .. "!", "good")
 		if Config.Rarities[def.Rarity].Order >= 5 then
 			notify(nil, player.DisplayName .. " bought a " .. def.Rarity:upper() .. " " .. def.Name .. "! Go steal it!", "rare")
@@ -553,6 +556,8 @@ local function endCarry(thief, outcome)
 			local data = DataService.Get(thief)
 			data.TotalSteals = (data.TotalSteals or 0) + 1
 			updateStats(thief)
+			Analytics.Step(thief, data, 3)
+			Analytics.Event(thief, "Steal", 1)
 			notify(thief, "You stole " .. name .. " (Lv" .. c.Entry.Lvl .. ")!", "good")
 			if owner.Parent then
 				notify(owner, thief.DisplayName .. " stole your " .. name .. "!", "bad")
@@ -727,6 +732,11 @@ local function handleFuse(player, padA, padB)
 
 	local firstTime = not data.Discovered[result.Id]
 	giveBlobby(player, { Id = result.Id, Lvl = 1 }, padA)
+	Analytics.Cash(player, "Sink", cost, data.Cash, "Gameplay", "Fusion")
+	Analytics.Step(player, data, 4)
+	if secret then
+		Analytics.Event(player, "SecretFusion_" .. result.Id, 1)
+	end
 	if secret then
 		notify(player, "SECRET RECIPE! You made " .. result.Name .. "!", "rare")
 		if firstTime then
@@ -856,6 +866,9 @@ local function handleRebirth(player)
 		return
 	end
 	data.Rebirths += 1
+	Analytics.Cash(player, "Sink", cost, Config.StartCash, "Gameplay", "Rebirth")
+	Analytics.Step(player, data, 5)
+	Analytics.Event(player, "Rebirth", data.Rebirths)
 	data.Pads = {}
 	for padIndex in base.PadModels do
 		clearPadModel(base, padIndex)
@@ -929,6 +942,7 @@ local function onPlayerAdded(player)
 		return
 	end
 	data.Discovered = type(data.Discovered) == "table" and data.Discovered or {}
+	Analytics.Step(player, data, 1)
 
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"

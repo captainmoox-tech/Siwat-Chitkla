@@ -44,7 +44,7 @@ def container(cls, name, children):
 def build(out_path):
     modules = [
         script("ModuleScript", n, f"server/Modules/{n}.lua")
-        for n in ["BlobbyFactory", "DataService", "GameService", "MapBuilder", "MonetizationService"]
+        for n in ["Analytics", "BlobbyFactory", "DataService", "GameService", "MapBuilder", "MonetizationService"]
     ]
     tree = [
         container("Workspace", "Workspace", []),

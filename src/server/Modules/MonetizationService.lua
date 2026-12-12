@@ -8,6 +8,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Format = require(Shared:WaitForChild("Format"))
 
 local DataService = require(script.Parent:WaitForChild("DataService"))
+local Analytics = require(script.Parent:WaitForChild("Analytics"))
 
 local MonetizationService = {}
 
@@ -54,6 +55,7 @@ function MonetizationService.Init(GameService)
 		for key, id in Config.GamePasses do
 			if id == passId then
 				GameService.SetPass(player, key, true)
+				Analytics.Event(player, "Pass_" .. key, 1)
 				GameService.Notify(player, "Thanks for buying " .. key .. "!", "good")
 			end
 		end
@@ -77,6 +79,7 @@ function MonetizationService.Init(GameService)
 			warn("[Monetization] Grant failed: " .. tostring(err))
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end
+		Analytics.Event(player, "Product_" .. key, receipt.CurrencySpent or 0)
 		DataService.AddReceipt(player, receipt.PurchaseId)
 		DataService.Save(player)
 		return Enum.ProductPurchaseDecision.PurchaseGranted
