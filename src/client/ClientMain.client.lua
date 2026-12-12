@@ -228,7 +228,7 @@ local side = Instance.new("Frame")
 side.BackgroundTransparency = 1
 side.AnchorPoint = Vector2.new(0, 0.5)
 side.Position = UDim2.new(0, 10, 0.5, 0)
-side.Size = UDim2.fromOffset(130, 210)
+side.Size = UDim2.fromOffset(130, 280)
 side.Parent = gui
 local sideLayout = Instance.new("UIListLayout")
 sideLayout.Padding = UDim.new(0, 10)
@@ -565,6 +565,422 @@ fuseButton.MouseButton1Click:Connect(function()
 	if #selected == 2 then
 		Remotes.Fuse:FireServer(selected[1].Pad, selected[2].Pad)
 		fusion.Visible = false
+	end
+end)
+
+---------------------------------------------------------------------
+-- How to Play: a simple picture-book guide (English / Thai)
+---------------------------------------------------------------------
+local isThai = string.sub(player.LocaleId or "", 1, 2) == "th"
+
+local GUIDE = {
+	{
+		Color = Color3.fromRGB(255, 170, 30),
+		Big = "1",
+		En = { "BUY A BLOBBY", "Walk to the BLOBBY SHOP belt in the middle.\nStand next to a Blobby and press E to buy it.\nIt jumps onto a pad in YOUR base." },
+		Th = { "ซื้อ Blobby", "เดินไปที่สายพาน BLOBBY SHOP ตรงกลางแมพ\nยืนใกล้ Blobby แล้วกด E เพื่อซื้อ\nมันจะไปอยู่ในฐานของคุณเอง" },
+	},
+	{
+		Color = Color3.fromRGB(110, 255, 120),
+		Big = "$",
+		En = { "GET RICH", "Every Blobby in your base makes cash every second,\neven while you walk around.\nBlobbies also grow bigger and earn more over time!" },
+		Th = { "รับเงินอัตโนมัติ", "Blobby ทุกตัวในฐานจะทำเงินให้ทุกวินาที\nแม้คุณจะเดินไปทำอย่างอื่นอยู่\nและมันจะโตขึ้นเรื่อยๆ ทำเงินได้มากขึ้น!" },
+	},
+	{
+		Color = Color3.fromRGB(255, 220, 60),
+		Big = "!",
+		En = { "STEAL!", "Sneak into someone else's base.\nHOLD E on their Blobby to grab it,\nthen RUN back to your base before they catch you!" },
+		Th = { "ขโมย!", "แอบเข้าไปในฐานของคนอื่น\nกด E ค้างไว้ที่ Blobby ของเขาเพื่อหยิบ\nแล้ววิ่งกลับฐานตัวเองให้ทันก่อนโดนจับ!" },
+	},
+	{
+		Color = Color3.fromRGB(255, 90, 90),
+		Big = "#",
+		En = { "PROTECT YOUR BASE", "Press the red LOCK button at your base door\nto block thieves for a while.\nTip: a GOO TRAP looks like a Blobby but gets thieves stuck!" },
+		Th = { "ป้องกันฐาน", "กดปุ่ม LOCK สีแดงที่ประตูฐาน\nเพื่อกันขโมยได้สักพัก\nเคล็ดลับ: GOO TRAP หน้าตาเหมือน Blobby แต่ขโมยจะติดหนึบ!" },
+	},
+	{
+		Color = Color3.fromRGB(40, 230, 210),
+		Big = "+",
+		En = { "FUSE & REBIRTH", "Bring 2 Blobbies to the FUSION LAB to make a new one.\nFind the 7 SECRET Blobbies!\nREBIRTH when rich for a permanent cash boost." },
+		Th = { "รวมร่าง & เกิดใหม่", "เอา Blobby 2 ตัวไปที่ FUSION LAB เพื่อสร้างตัวใหม่\nตามหา Blobby ลับทั้ง 7 ตัว!\nกด REBIRTH ตอนรวย เพื่อรับโบนัสเงินถาวร" },
+	},
+	{
+		Color = Color3.fromRGB(255, 120, 255),
+		Big = "?",
+		En = { "BLOBBIES HAVE FEELINGS", "A stolen Blobby can get HOMESICK and run back home.\nA SNITCH Blobby screams when stolen.\nA CLINGY Blobby may slip out of a thief's hands!" },
+		Th = { "Blobby มีความรู้สึก", "Blobby ที่โดนขโมยอาจคิดถึงบ้าน แล้ววิ่งกลับเจ้าของเดิม\nBlobby ขี้ฟ้อง จะตะโกนบอกทั้งเซิร์ฟเวอร์\nBlobby ขี้อ้อน อาจหลุดมือขโมยระหว่างทาง!" },
+	},
+}
+
+local guide = panel("HOW TO PLAY", Color3.fromRGB(255, 220, 60))
+for _, child in guide:GetChildren() do
+	if child:IsA("TextLabel") then
+		child.Size = UDim2.new(1, -140, 0, 44) -- leave room for the language and close buttons
+	end
+end
+guide.Size = UDim2.fromScale(0.5, 0.66)
+guide:FindFirstChildOfClass("UISizeConstraint").MaxSize = Vector2.new(640, 520)
+guide.ZIndex = 20
+
+local bigIcon = Instance.new("TextLabel")
+bigIcon.AnchorPoint = Vector2.new(0.5, 0)
+bigIcon.Position = UDim2.new(0.5, 0, 0, 60)
+bigIcon.Size = UDim2.fromOffset(90, 90)
+bigIcon.Font = Enum.Font.FredokaOne
+bigIcon.TextScaled = true
+bigIcon.TextColor3 = Color3.new(1, 1, 1)
+corner(bigIcon, 45)
+local bigStroke = stroke(bigIcon, 4, Color3.new(1, 1, 1))
+bigIcon.Parent = guide
+
+local pageTitle = text(guide, {
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 158),
+	Size = UDim2.new(1, -40, 0, 44),
+})
+local pageBody = text(guide, {
+	Font = Enum.Font.BuilderSansBold,
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 208),
+	Size = UDim2.new(1, -40, 1, -316),
+	TextWrapped = true,
+	TextColor3 = Color3.fromRGB(240, 240, 255),
+})
+local pageDots = text(guide, {
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -76),
+	Size = UDim2.fromOffset(200, 20),
+	TextColor3 = Color3.fromRGB(200, 200, 230),
+})
+local backButton = button(guide, "<", Color3.fromRGB(110, 110, 140), {
+	AnchorPoint = Vector2.new(0, 1),
+	Position = UDim2.new(0, 16, 1, -14),
+	Size = UDim2.new(0.22, 0, 0, 54),
+})
+local nextButton = button(guide, "NEXT >", Color3.fromRGB(60, 200, 90), {
+	AnchorPoint = Vector2.new(1, 1),
+	Position = UDim2.new(1, -16, 1, -14),
+	Size = UDim2.new(0.4, 0, 0, 54),
+})
+local langButton = button(guide, isThai and "EN" or "ไทย", Color3.fromRGB(80, 140, 255), {
+	Position = UDim2.new(1, -112, 0, 8),
+	Size = UDim2.fromOffset(56, 40),
+	Font = Enum.Font.BuilderSansBold,
+	ZIndex = 5,
+})
+
+local page = 1
+local function showPage()
+	local g = GUIDE[page]
+	local words = isThai and g.Th or g.En
+	bigIcon.Text = g.Big
+	bigIcon.BackgroundColor3 = g.Color
+	bigStroke.Color = g.Color:Lerp(Color3.new(1, 1, 1), 0.6)
+	pageTitle.Text = words[1]
+	pageTitle.TextColor3 = g.Color
+	pageTitle.Font = isThai and Enum.Font.BuilderSansBold or Enum.Font.FredokaOne
+	pageBody.Text = words[2]
+	local dots = {}
+	for i = 1, #GUIDE do
+		dots[i] = i == page and "●" or "○"
+	end
+	pageDots.Text = table.concat(dots, " ")
+	backButton.Visible = page > 1
+	if page == #GUIDE then
+		nextButton.Text = isThai and "เล่นเลย!" or "PLAY!"
+	else
+		nextButton.Text = isThai and "ต่อไป >" or "NEXT >"
+	end
+	nextButton.Font = isThai and Enum.Font.BuilderSansBold or Enum.Font.FredokaOne
+	langButton.Text = isThai and "EN" or "ไทย"
+	-- little pop each page
+	bigIcon.Size = UDim2.fromOffset(60, 60)
+	TweenService:Create(bigIcon, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Size = UDim2.fromOffset(90, 90) }):Play()
+end
+
+local function openGuide()
+	page = 1
+	showPage()
+	shop.Visible = false
+	rebirth.Visible = false
+	fusion.Visible = false
+	guide.Visible = true
+end
+
+nextButton.MouseButton1Click:Connect(function()
+	if page < #GUIDE then
+		page += 1
+		showPage()
+	else
+		guide.Visible = false
+	end
+end)
+backButton.MouseButton1Click:Connect(function()
+	page = math.max(1, page - 1)
+	showPage()
+end)
+langButton.MouseButton1Click:Connect(function()
+	isThai = not isThai
+	showPage()
+end)
+
+local helpButton = button(side, "HOW TO PLAY", Color3.fromRGB(80, 140, 255), { Size = UDim2.fromOffset(130, 60) })
+helpButton.LayoutOrder = 4
+helpButton.MouseButton1Click:Connect(function()
+	if guide.Visible then
+		guide.Visible = false
+	else
+		openGuide()
+	end
+end)
+
+task.delay(3.3, function()
+	if player:GetAttribute("NewPlayer") then
+		openGuide()
+	end
+end)
+
+---------------------------------------------------------------------
+-- Welcome splash: big bouncy title when you join
+---------------------------------------------------------------------
+do
+	local logo = text(gui, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.38),
+		Size = UDim2.fromOffset(700, 120),
+		Text = "STEAL A BLOBBY!",
+		TextColor3 = Color3.fromRGB(255, 225, 70),
+		ZIndex = 40,
+	})
+	logo:FindFirstChildOfClass("UIStroke").Thickness = 6
+	logo:FindFirstChildOfClass("UIStroke").Color = Color3.fromRGB(150, 40, 170)
+	local g = gradient(logo, Color3.fromRGB(255, 240, 120), Color3.fromRGB(255, 120, 220))
+	local sub = text(gui, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(600, 40),
+		Text = isThai and "ซื้อ เก็บ ขโมย Blobby ให้รวยที่สุด!" or "Buy them. Grow them. STEAL them!",
+		Font = Enum.Font.BuilderSansBold,
+		ZIndex = 40,
+	})
+	local scale = Instance.new("UIScale")
+	scale.Scale = 0.2
+	scale.Parent = logo
+	TweenService:Create(scale, TweenInfo.new(0.7, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	TweenService:Create(g, TweenInfo.new(2.5, Enum.EasingStyle.Linear), { Rotation = 180 }):Play()
+	task.delay(2.6, function()
+		for _, label in { logo, sub } do
+			TweenService:Create(label, TweenInfo.new(0.5), { TextTransparency = 1 }):Play()
+			TweenService:Create(label:FindFirstChildOfClass("UIStroke"), TweenInfo.new(0.5), { Transparency = 1 }):Play()
+		end
+		task.wait(0.6)
+		logo:Destroy()
+		sub:Destroy()
+	end)
+end
+
+---------------------------------------------------------------------
+-- Goal tracker: one short "what to do next" line + a glowing trail to it
+---------------------------------------------------------------------
+local goalFrame = Instance.new("Frame")
+goalFrame.AnchorPoint = Vector2.new(0.5, 1)
+goalFrame.Position = UDim2.new(0.5, 0, 1, -60)
+goalFrame.Size = UDim2.fromOffset(560, 54)
+goalFrame.BackgroundColor3 = Color3.new(1, 1, 1)
+goalFrame.BackgroundTransparency = 0.1
+corner(goalFrame, 16)
+gradient(goalFrame, Color3.fromRGB(70, 45, 110), Color3.fromRGB(30, 25, 55))
+local goalStroke = stroke(goalFrame, 3, Color3.fromRGB(255, 220, 60))
+goalFrame.Visible = false
+goalFrame.Parent = gui
+local goalText = text(goalFrame, {
+	Font = Enum.Font.BuilderSansBold,
+	Position = UDim2.fromOffset(12, 6),
+	Size = UDim2.new(1, -64, 1, -12),
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextColor3 = Color3.fromRGB(255, 235, 140),
+})
+local goalClose = button(goalFrame, "X", Color3.fromRGB(150, 70, 90), {
+	AnchorPoint = Vector2.new(1, 0.5),
+	Position = UDim2.new(1, -8, 0.5, 0),
+	Size = UDim2.fromOffset(40, 40),
+})
+local goalsHidden = false
+goalClose.MouseButton1Click:Connect(function()
+	goalsHidden = true
+end)
+-- gentle pulse so new players notice it
+task.spawn(function()
+	while true do
+		TweenService:Create(goalStroke, TweenInfo.new(0.8), { Thickness = 5 }):Play()
+		task.wait(0.8)
+		TweenService:Create(goalStroke, TweenInfo.new(0.8), { Thickness = 2 }):Play()
+		task.wait(0.8)
+	end
+end)
+
+-- Trail from the player to the goal (local only, nobody else sees it)
+local goalAnchor = Instance.new("Part")
+goalAnchor.Name = "GoalMarker"
+goalAnchor.Anchored = true
+goalAnchor.CanCollide = false
+goalAnchor.CanQuery = false
+goalAnchor.CanTouch = false
+goalAnchor.Transparency = 1
+goalAnchor.Size = Vector3.new(1, 1, 1)
+goalAnchor.Parent = workspace
+local goalAttach = Instance.new("Attachment")
+goalAttach.Parent = goalAnchor
+local marker = Instance.new("BillboardGui")
+marker.AlwaysOnTop = true
+marker.Size = UDim2.fromOffset(120, 50)
+marker.StudsOffset = Vector3.new(0, 6, 0)
+marker.Enabled = false
+marker.Parent = goalAnchor
+local markerText = text(marker, {
+	Size = UDim2.fromScale(1, 1),
+	Text = "▼",
+	TextColor3 = Color3.fromRGB(255, 220, 60),
+})
+
+local beam = Instance.new("Beam")
+beam.Attachment1 = goalAttach
+beam.Color = ColorSequence.new(Color3.fromRGB(255, 200, 0), Color3.fromRGB(255, 40, 160))
+beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.05), NumberSequenceKeypoint.new(1, 0.25) })
+beam.Width0 = 1.6
+beam.Width1 = 1.6
+beam.FaceCamera = true
+beam.LightEmission = 0
+beam.LightInfluence = 0
+beam.Segments = 20
+beam.CurveSize0 = 0
+beam.Enabled = false
+beam.Parent = goalAnchor
+
+local function myBase()
+	local map = workspace:FindFirstChild("Map")
+	local index = player:GetAttribute("BaseIndex")
+	return map and index and map:FindFirstChild("Base" .. index)
+end
+
+local function nearestEnemyBase(fromPos)
+	local map = workspace:FindFirstChild("Map")
+	if not map then
+		return nil
+	end
+	local best, bestDist
+	for _, folder in map:GetChildren() do
+		local lockButton = folder:FindFirstChild("LockButton")
+		local prompt = lockButton and lockButton:FindFirstChild("LockPrompt")
+		local floor = folder:FindFirstChild("Floor")
+		if prompt and floor then
+			local owner = prompt:GetAttribute("OwnerUserId")
+			if owner and owner ~= 0 and owner ~= player.UserId then
+				local d = (floor.Position - fromPos).Magnitude
+				if not bestDist or d < bestDist then
+					best, bestDist = floor, d
+				end
+			end
+		end
+	end
+	return best
+end
+
+local function currentGoal(rootPos)
+	local map = workspace:FindFirstChild("Map")
+	if not map then
+		return nil
+	end
+	local belt = Vector3.new(0, 2, 0)
+	local conveyor = map:FindFirstChild("Conveyor")
+	if conveyor then
+		local half = conveyor.Size.X / 2 - 6
+		belt = Vector3.new(math.clamp(rootPos.X, -half, half), conveyor.Position.Y + 1.5, 0)
+	end
+	local count = player:GetAttribute("BlobbyCount") or 0
+	local steals = player:GetAttribute("Steals") or 0
+	local base = myBase()
+	if player:GetAttribute("Carrying") then
+		local floor = base and base:FindFirstChild("Floor")
+		return isThai and "วิ่งกลับฐานของคุณเร็ว! ก่อนโดนจับ" or "RUN back to your base before you get caught!",
+			floor and floor.Position
+	end
+	if count == 0 and steals == 0 then
+		return isThai and "เดินไปที่สายพานตรงกลาง แล้วกด E ซื้อ Blobby ตัวแรก" or "Go to the shop belt in the middle and press E to buy your first Blobby",
+			belt
+	end
+	if count < 3 and steals == 0 then
+		return isThai and "เยี่ยม! Blobby ทำเงินให้ทุกวินาที ซื้อเพิ่มอีก (" .. count .. "/3)" or "Nice! Blobbies make cash every second. Buy more (" .. count .. "/3)",
+			belt
+	end
+	if steals == 0 then
+		local enemy = nearestEnemyBase(rootPos)
+		if enemy then
+			return isThai and "แอบเข้าฐานคนอื่น กด E ค้างที่ Blobby เพื่อขโมย!" or "Sneak into another base and HOLD E on a Blobby to steal it!",
+				enemy.Position
+		end
+		return isThai and "รอคนอื่นเข้าเซิร์ฟเวอร์ แล้วไปขโมย Blobby ของเขา!" or "When others join, sneak into their base and steal a Blobby!", nil
+	end
+	if (player:GetAttribute("Rebirths") or 0) == 0 and steals < 3 then
+		local lock = base and base:FindFirstChild("LockButton")
+		return isThai and "มีคนจะมาขโมยคืน! กดปุ่ม LOCK สีแดงที่ฐานเพื่อป้องกัน" or "Thieves will come back! Press the red LOCK button to protect your base",
+			lock and lock.Position
+	end
+	if (player:GetAttribute("Rebirths") or 0) == 0 then
+		local tank = map:FindFirstChild("FusionTank")
+		return isThai and "เอา Blobby 2 ตัวไป FUSION LAB เพื่อหาตัวลับ!" or "Fuse 2 Blobbies at the FUSION LAB to find SECRET ones!",
+			tank and tank.Position
+	end
+	return nil
+end
+
+local lastGoalCheck = 0
+RunService.Heartbeat:Connect(function()
+	local now = os.clock()
+	if now - lastGoalCheck < 0.25 then
+		return
+	end
+	lastGoalCheck = now
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if goalsHidden or not root then
+		goalFrame.Visible = false
+		beam.Enabled = false
+		marker.Enabled = false
+		return
+	end
+	local message, target = currentGoal(root.Position)
+	goalFrame.Visible = message ~= nil
+	if message then
+		goalText.Text = message
+	end
+	local rootAttach = root:FindFirstChild("GoalAttach")
+	if not rootAttach then
+		rootAttach = Instance.new("Attachment")
+		rootAttach.Name = "GoalAttach"
+		rootAttach.Position = Vector3.new(0, -2, 0)
+		rootAttach.Parent = root
+	end
+	beam.Attachment0 = rootAttach
+	if target and (target - root.Position).Magnitude > 12 then
+		goalAnchor.Position = target
+		beam.Enabled = true
+		marker.Enabled = true
+	else
+		beam.Enabled = false
+		marker.Enabled = target ~= nil
+		if target then
+			goalAnchor.Position = target
+		end
+	end
+end)
+-- bounce the marker arrow
+task.spawn(function()
+	while true do
+		TweenService:Create(marker, TweenInfo.new(0.5, Enum.EasingStyle.Sine), { StudsOffset = Vector3.new(0, 7.5, 0) }):Play()
+		task.wait(0.5)
+		TweenService:Create(marker, TweenInfo.new(0.5, Enum.EasingStyle.Sine), { StudsOffset = Vector3.new(0, 6, 0) }):Play()
+		task.wait(0.5)
 	end
 end)
 

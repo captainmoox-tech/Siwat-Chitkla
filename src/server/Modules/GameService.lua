@@ -187,12 +187,15 @@ local function updateIncome(player)
 		return 0
 	end
 	local sum = 0
+	local count = 0
 	for _, entry in data.Pads do
 		local def = BlobbyFactory.GetDef(entry.Id)
 		if def and not entry.Trap then
 			sum += def.Income * BlobbyFactory.GrowthMult(entry.Lvl)
+			count += 1
 		end
 	end
+	player:SetAttribute("BlobbyCount", count)
 	local mult = multiplier(player)
 	local income = sum * mult
 	player:SetAttribute("Income", income)
@@ -240,6 +243,7 @@ local function updateStats(player)
 	player:SetAttribute("RebirthCost", Config.RebirthCost(data.Rebirths))
 	player:SetAttribute("IndexCount", found)
 	player:SetAttribute("IndexTotal", BlobbyFactory.Count())
+	player:SetAttribute("Steals", data.TotalSteals or 0)
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then
 		stats.Rebirths.Value = data.Rebirths
@@ -1061,6 +1065,8 @@ local function onPlayerAdded(player)
 		return
 	end
 	data.Discovered = type(data.Discovered) == "table" and data.Discovered or {}
+	-- First-timers (never bought a Blobby) get the How to Play guide opened for them.
+	player:SetAttribute("NewPlayer", not (type(data.Onb) == "table" and data.Onb["2"]))
 	Analytics.Step(player, data, 1)
 
 	local stats = Instance.new("Folder")
