@@ -21,8 +21,8 @@ end
 local function grantProduct(GameService, player, key)
 	if key == "Shield" then
 		GameService.ApplyShield(player)
-	elseif key == "LuckySpawn" then
-		GameService.StartLucky(player)
+	elseif key == "GoldenBoost" then
+		GameService.StartGoldenBoost(player)
 	elseif key == "CashPack" then
 		local income = player:GetAttribute("Income") or 0
 		local amount = math.max(10000, math.floor(income * 600))

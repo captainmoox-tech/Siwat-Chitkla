@@ -16,7 +16,7 @@ Config.GamePasses = {
 
 Config.Products = {
 	Shield = 0, -- instant 2-minute base lock (ignores cooldown)
-	LuckySpawn = 0, -- 5 minutes of boosted rare spawns for the whole server
+	GoldenBoost = 0, -- 5 minutes of 2x cash for the whole server
 	CashPack = 0, -- 10 minutes of your income (at least $10K)
 }
 
@@ -27,7 +27,7 @@ Config.ShopItems = {
 	{ Kind = "Pass", Key = "ExtraSlots", Title = "+5 Base Slots", Desc = "Hold 15 Blobbies instead of 10", SuggestedRobux = 149 },
 	{ Kind = "Pass", Key = "Speed", Title = "Speedy Shoes", Desc = "Run 50% faster (great for stealing)", SuggestedRobux = 99 },
 	{ Kind = "Product", Key = "Shield", Title = "Instant Shield", Desc = "Lock your base for 2 minutes, right now", SuggestedRobux = 29 },
-	{ Kind = "Product", Key = "LuckySpawn", Title = "Lucky Rainbow", Desc = "Rare Blobbies spawn 8x more for everyone, 5 min", SuggestedRobux = 79 },
+	{ Kind = "Product", Key = "GoldenBoost", Title = "Server Golden Hour", Desc = "2x cash for EVERYONE here for 5 minutes", SuggestedRobux = 79 },
 	{ Kind = "Product", Key = "CashPack", Title = "Cash Pack", Desc = "Instantly get 10 minutes of income", SuggestedRobux = 49 },
 }
 
@@ -53,7 +53,7 @@ Config.TagDistance = 7 -- owner gets the Blobby back by touching the thief
 Config.SellRefund = 0.5
 Config.RebirthBonus = 0.5 -- each rebirth adds +0.5x cash
 Config.PremiumBonus = 1.1 -- Roblox Premium members earn 10% more
-Config.LuckyDuration = 300
+Config.GoldenBoostDuration = 300
 Config.LuckyWeightMultiplier = 8
 
 function Config.RebirthCost(rebirths)
@@ -102,7 +102,8 @@ Config.Blobbies = {
 }
 
 -- Secret Fusion Lab recipes (order of A and B doesn't matter).
--- Any other pair turns into a random Blobby one rarity higher.
+-- Any other pair always turns into the same Blobby one rarity higher
+-- (fixed results, never random, so fusion is not a "paid random item").
 Config.Fusions = {
 	{ A = "Jellito", B = "Blubbo", Result = "DoubleJelly" },
 	{ A = "GloopDog", B = "Wobblet", Result = "WobblePup" },

@@ -414,7 +414,7 @@ RunService.Heartbeat:Connect(function()
 		local left = untilTime - workspace:GetServerTimeNow()
 		if left > 0 then
 			luckyLabel.Visible = true
-			luckyLabel.Text = "LUCKY RAINBOW SPAWNS: " .. Format.Time(left)
+			luckyLabel.Text = "SERVER GOLDEN HOUR (2x cash): " .. Format.Time(left)
 			return
 		end
 	end
@@ -430,7 +430,7 @@ local fusionHint = text(fusion, {
 	Size = UDim2.new(1, -24, 0, 22),
 	Position = UDim2.fromOffset(12, 54),
 	TextColor3 = Color3.fromRGB(200, 255, 250),
-	Text = "Pick 2 Blobbies. Some combos make SECRET hybrids!",
+	Text = "Pick 2. Each combo always makes the same Blobby. Find the 7 SECRET ones!",
 })
 local fusionList = Instance.new("ScrollingFrame")
 fusionList.BackgroundTransparency = 1
@@ -478,7 +478,7 @@ Remotes.OpenFusion.OnClientEvent:Connect(function(list, rate)
 	if #list < 2 then
 		fusionHint.Text = "You need at least 2 Blobbies in your base!"
 	else
-		fusionHint.Text = "Pick 2 Blobbies. Some combos make SECRET hybrids!"
+		fusionHint.Text = "Pick 2. Each combo always makes the same Blobby. Find the 7 SECRET ones!"
 	end
 	for i, item in list do
 		local b = button(fusionList, item.Name .. " Lv" .. item.Lvl, Color3.fromRGB(60, 60, 85), { LayoutOrder = i })

@@ -16,7 +16,7 @@ If you see "Couldn't load your save", that's expected in Studio until step 3 is 
 
 ### What makes Steal a Blobby different
 - **Growing Blobbies:** every 45 seconds, each Blobby in your base levels up (up to Lv10). It grows bigger and earns up to 2.35x. Big ones slow thieves down.
-- **Fusion Lab:** the glowing tank across the conveyor. Merge 2 Blobbies. 7 secret recipes make Hybrids (for example Jellito + Blubbo = Double Jelly), and anything else becomes a random Blobby one rarity higher.
+- **Fusion Lab:** the glowing tank across the conveyor. Merge 2 Blobbies. 7 secret recipes make Hybrids (for example Jellito + Blubbo = Double Jelly). Any other pair always makes the same Blobby one rarity higher. Results are fixed on purpose: random results bought with Robux-bought cash would fall under Roblox's paid random items rules.
 - **Server events every 10 minutes** (the first one comes after 3 minutes): Jelly Rain (free Blobbies fall), Golden Hour (2x cash), and Blackout Heist (all locks off for 60 seconds).
 - **Friend boost:** +25% cash for each friend in the same server (up to +100%).
 - **Index:** collect all 21 Blobbies. Your count shows under your cash.
@@ -32,7 +32,7 @@ To test events faster, set `Config.FirstEventDelay` to 20 while testing, then se
 ## 4. Turn on ways to earn (free to set up)
 In Creator Hub, open your experience and go to **Monetization**:
 - **Passes:** create VIP (~199 R$), +5 Base Slots (~149 R$), and Speedy Shoes (~99 R$). Put each one on sale, then copy its ID.
-- **Developer Products:** create Instant Shield (~29 R$), Lucky Rainbow (~79 R$), and Cash Pack (~49 R$), then copy each ID.
+- **Developer Products:** create Instant Shield (~29 R$), Server Golden Hour (~79 R$), and Cash Pack (~49 R$), then copy each ID.
 - In Studio, open **ReplicatedStorage > Shared > Config** and replace the `0`s at the top with your IDs. Then **File > Publish to Roblox** again.
 
 Items still set to `0` show as "Soon" in the shop, so the game works fine before you set these up. Premium Payouts are automatic: Roblox pays you when Premium members spend time in your game.

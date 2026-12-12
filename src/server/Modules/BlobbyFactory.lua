@@ -35,8 +35,8 @@ function BlobbyFactory.Count()
 	return #Config.Blobbies
 end
 
--- A random normal (non-hybrid) Blobby of the given rarity order
-function BlobbyFactory.RandomOfOrder(order)
+-- Normal (non-hybrid) Blobbies of a rarity order, cheapest first
+local function poolOfOrder(order)
 	local pool = {}
 	for _, def in Config.Blobbies do
 		local r = Config.Rarities[def.Rarity]
@@ -44,10 +44,10 @@ function BlobbyFactory.RandomOfOrder(order)
 			table.insert(pool, def)
 		end
 	end
-	if #pool == 0 then
-		return nil
-	end
-	return pool[rng:NextInteger(1, #pool)]
+	table.sort(pool, function(a, b)
+		return a.Price < b.Price
+	end)
+	return pool
 end
 
 local recipes = {}
@@ -65,11 +65,19 @@ function BlobbyFactory.Fuse(idA, idB)
 	local a, b = defsById[idA], defsById[idB]
 	local order = math.max(Config.Rarities[a.Rarity].Order, Config.Rarities[b.Rarity].Order)
 	local target = math.min(order + 1, 7)
-	local def = BlobbyFactory.RandomOfOrder(target)
-	while not def and target > 1 do
+	local pool = poolOfOrder(target)
+	while #pool == 0 and target > 1 do
 		target -= 1
-		def = BlobbyFactory.RandomOfOrder(target)
+		pool = poolOfOrder(target)
 	end
+	-- Same pair always gives the same result
+	local seed = 0
+	for _, id in { idA, idB } do
+		for i = 1, #id do
+			seed += string.byte(id, i)
+		end
+	end
+	local def = pool[seed % #pool + 1]
 	return def, false
 end
 

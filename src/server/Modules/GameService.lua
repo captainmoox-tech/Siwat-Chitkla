@@ -28,7 +28,7 @@ local passes = {} -- [Player] = { VIP = true, ... }
 local carrying = {} -- [Player] = { Entry, Owner, OwnerPad, Model, StartedAt }
 local friends = {} -- [Player] = { [Player] = true }
 local lastAction = {} -- [Player] = os.clock() (rate limit for remotes)
-local luckyUntil = 0
+local goldenUntil = 0
 local activeEvent = nil -- "JellyRain" | "GoldenHour" | "BlackoutHeist"
 local rng = Random.new()
 
@@ -127,7 +127,7 @@ local function multiplier(player)
 		m *= Config.PremiumBonus
 	end
 	m *= 1 + friendCount(player) * Config.FriendBonus
-	if activeEvent == "GoldenHour" then
+	if activeEvent == "GoldenHour" or os.clock() < goldenUntil then
 		m *= 2
 	end
 	return m
@@ -430,8 +430,7 @@ end
 -- Buying from the conveyor
 ---------------------------------------------------------------------
 local function spawnConveyorBlobby()
-	local lucky = os.clock() < luckyUntil
-	local def = BlobbyFactory.Roll(lucky)
+	local def = BlobbyFactory.Roll(false)
 	local size = BlobbyFactory.SizeOf(def, 1)
 	local model = BlobbyFactory.Create(def, 1)
 	local lift = Vector3.new(0, size / 2, 0)
@@ -488,10 +487,17 @@ local function spawnConveyorBlobby()
 	tween:Play()
 end
 
-function GameService.StartLucky(player)
-	luckyUntil = math.max(luckyUntil, os.clock()) + Config.LuckyDuration
-	ReplicatedStorage:SetAttribute("LuckyUntil", workspace:GetServerTimeNow() + (luckyUntil - os.clock()))
-	notify(nil, player.DisplayName .. " started LUCKY RAINBOW spawns for everyone!", "rare")
+function GameService.StartGoldenBoost(player)
+	goldenUntil = math.max(goldenUntil, os.clock()) + Config.GoldenBoostDuration
+	ReplicatedStorage:SetAttribute("LuckyUntil", workspace:GetServerTimeNow() + (goldenUntil - os.clock()))
+	notify(nil, player.DisplayName .. " started a SERVER GOLDEN HOUR: 2x cash for everyone!", "rare")
+	updateAllIncome()
+	local endsAt = goldenUntil
+	task.delay(goldenUntil - os.clock() + 0.1, function()
+		if goldenUntil == endsAt then
+			updateAllIncome()
+		end
+	end)
 end
 
 ---------------------------------------------------------------------
@@ -750,7 +756,7 @@ local function dropRainBlobby()
 	prompt.MaxActivationDistance = 12
 	local taken = false
 	prompt.Triggered:Connect(function(player)
-		if taken or not DataService.Get(player) then
+		if taken or not DataService.Get(player) or not baseOf[player] then
 			return
 		end
 		if not findFreePad(player) then
