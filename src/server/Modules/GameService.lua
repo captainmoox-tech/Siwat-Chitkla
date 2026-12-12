@@ -618,7 +618,10 @@ local function endCarry(thief, outcome)
 	local owner = c.Owner
 
 	if outcome == "delivered" then
-		if owner.Parent and owner ~= thief then
+		if c.Entry.Home == thief.UserId then
+			-- Stole back a Blobby that was taken from them: it's happy to be home
+			c.Entry.Home, c.Entry.HomeName, c.Entry.HomeUntil = nil, nil, nil
+		elseif owner.Parent and owner ~= thief then
 			c.Entry.Home = owner.UserId
 			c.Entry.HomeName = owner.DisplayName
 			c.Entry.HomeUntil = os.time() + Config.HomesickDuration
@@ -668,6 +671,10 @@ handleSteal = function(thief, owner, padIndex)
 	end
 	if not baseOf[thief] then
 		notify(thief, "You need a base to steal!", "bad")
+		return
+	end
+	if not findFreePad(thief) then
+		notify(thief, "Your base is full! Sell or fuse a Blobby first.", "bad")
 		return
 	end
 	if isLocked(base) then
@@ -1148,11 +1155,13 @@ local function clearHome(entry)
 	entry.Home, entry.HomeName, entry.HomeUntil = nil, nil, nil
 end
 
+local walkingHome = {} -- [model] = function that settles the walker right now
+
 local function walkHome(thief, entry, fromPos, owner)
 	local def = BlobbyFactory.GetDef(entry.Id)
 	local ownerBase = baseOf[owner]
 	if not def or not ownerBase then
-		return
+		return false
 	end
 	local size = BlobbyFactory.SizeOf(def, entry.Lvl)
 	local model = BlobbyFactory.Create(def, entry.Lvl, { Homesick = true })
@@ -1178,6 +1187,7 @@ local function walkHome(thief, entry, fromPos, owner)
 			return
 		end
 		done = true
+		walkingHome[model] = nil
 		model:Destroy()
 		if grabber == owner then
 			clearHome(entry)
@@ -1191,6 +1201,30 @@ local function walkHome(thief, entry, fromPos, owner)
 		burstAt(grabber, Color3.fromRGB(140, 200, 255), 30)
 	end)
 
+	local function settle()
+		if done then
+			return
+		end
+		done = true
+		walkingHome[model] = nil
+		model:Destroy()
+		clearHome(entry)
+		if owner.Parent and baseOf[owner] and giveBlobby(owner, entry) then
+			notify(nil, def.Name .. " made it all the way home to " .. owner.DisplayName .. "!", "good")
+			burstAt(owner, Color3.fromRGB(140, 200, 255), 40)
+		elseif thief.Parent and baseOf[thief] and giveBlobby(thief, entry) then
+			notify(thief, def.Name .. " couldn't get home, so it came back to you.", "info")
+		else
+			-- Nowhere to go (both bases full or gone): never lose it, pay its value instead
+			local payee = (owner.Parent and DataService.Get(owner)) and owner or ((thief.Parent and DataService.Get(thief)) and thief or nil)
+			if payee then
+				GameService.AddCash(payee, def.Price or 0)
+				notify(payee, "No room for " .. def.Name .. ", so you got its value in cash.", "info")
+			end
+		end
+	end
+	walkingHome[model] = settle
+
 	task.spawn(function()
 		local t0 = os.clock()
 		while not done and model.Parent do
@@ -1202,19 +1236,9 @@ local function walkHome(thief, entry, fromPos, owner)
 			end
 			task.wait(0.05)
 		end
-		if done then
-			return
-		end
-		done = true
-		model:Destroy()
-		clearHome(entry)
-		if owner.Parent and baseOf[owner] and giveBlobby(owner, entry) then
-			notify(nil, def.Name .. " made it all the way home to " .. owner.DisplayName .. "!", "good")
-			burstAt(owner, Color3.fromRGB(140, 200, 255), 40)
-		elseif thief.Parent and baseOf[thief] and giveBlobby(thief, entry) then
-			notify(thief, def.Name .. " couldn't get home, so it came back to you.", "info")
-		end
+		settle()
 	end)
+	return true
 end
 
 local function homesickTick()
@@ -1232,14 +1256,14 @@ local function homesickTick()
 						if def then
 							notify(player, def.Name .. " stopped crying. It loves its new home!", "good")
 						end
-					elseif rng:NextNumber() < Config.HomesickChance then
+					elseif rng:NextNumber() < Config.HomesickChance and BlobbyFactory.GetDef(entry.Id) then
 						local pad = base.Pads[tonumber(key)]
 						local fromPos = pad and pad.Position or base.SpawnCFrame.Position
 						data.Pads[key] = nil
 						clearPadModel(base, tonumber(key))
 						updateIncome(player)
-						notify(player, "Oh no! Your stolen Blobby ran away to its old home!", "bad")
 						walkHome(player, entry, fromPos, owner)
+						notify(player, "Oh no! Your stolen Blobby ran away to its old home!", "bad")
 					end
 				end
 			end
@@ -1308,6 +1332,14 @@ end
 
 function GameService.Start(builtMap)
 	map = builtMap
+	DataService.BeforeClose = function()
+		for thief in carrying do
+			endCarry(thief, "left")
+		end
+		for _, settle in walkingHome do
+			settle()
+		end
+	end
 	local conveyorFolder = Instance.new("Folder")
 	conveyorFolder.Name = "ConveyorBlobbies"
 	conveyorFolder.Parent = map.Folder

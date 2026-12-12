@@ -138,6 +138,10 @@ end)
 
 -- Save everyone when the server shuts down
 game:BindToClose(function()
+	-- Let gameplay hand back anything in flight (carried / runaway Blobbies) first
+	if DataService.BeforeClose then
+		pcall(DataService.BeforeClose)
+	end
 	local pending = 0
 	for _, player in Players:GetPlayers() do
 		if profiles[player] then
